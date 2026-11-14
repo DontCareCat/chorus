@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import type { SheetApi } from "./Sheet";
 import { swallowNextClick } from "../lib/swallow-click";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 
-export interface ActionItem { id: string; icon: IconName; label: string; danger?: boolean }
+export interface ActionItem { id: string; icon: IconName; label: string; danger?: boolean; /** a hairline above this item */ divider?: boolean }
 
 interface Props {
   /** what the menu is for (read out by screen readers and shown as the title of the phone sheet) */
@@ -55,9 +55,12 @@ export function ActionMenu({ label, phone, anchor, items, onPick, onClose }: Pro
     <>
       {phone && <header className="sheet-head"><strong>{label}</strong></header>}
       {items.map((x) => (
-        <button key={x.id} type="button" role="menuitem" className={`mi${x.danger ? " danger" : ""}`} onClick={() => { onPick(x.id); if (phone) sheet.current?.close(); else onClose(); }}>
+        <Fragment key={x.id}>
+        {x.divider && <hr className="menu-divider" role="separator" />}
+        <button type="button" role="menuitem" className={`mi${x.danger ? " danger" : ""}`} onClick={() => { onPick(x.id); if (phone) sheet.current?.close(); else onClose(); }}>
           <Icon name={x.icon} /><span>{x.label}</span>
         </button>
+        </Fragment>
       ))}
     </>
   );

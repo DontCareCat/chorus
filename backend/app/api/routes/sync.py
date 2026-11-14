@@ -39,6 +39,11 @@ class PasswordIn(BaseModel):
     password: str = Field(max_length=200)
 
 
+class PasswordChangeIn(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(max_length=200)
+
+
 def available() -> bool:
     return bool(env.google_client_id or env.google_web_client_id)
 
@@ -122,7 +127,7 @@ def _status(session: Session, user: User, runner: SyncRunner, request: Request |
         "available": available(), "guest": user.is_guest, "connected": is_connected, "state": state, "error_message": err["message"] if err else None,
         "google_email": st.google_email if is_connected else None, "enabled": bool(st and st.enabled), "audio_enabled": bool(st and st.audio_enabled),
         "audio_cellular": bool(st and st.audio_cellular), "backups_enabled": bool(st and st.backups_enabled), "backups_keep": st.backups_keep if st else 10,
-        "key_step": key_step, "connect_mode": connect_mode(request) if request is not None else None, "oauth_pending": _pending_popup(user.id),
+        "key_step": key_step, "key_created_by": json.loads(st.key_info) if st and st.key_info and is_connected else None, "connect_mode": connect_mode(request) if request is not None else None, "oauth_pending": _pending_popup(user.id),
         "device_id": st.device_id if st else None, "device_name": st.device_name if st else None,
         "last_sync_at": st.last_sync_at if is_connected else None, "last_backup_at": st.last_backup_at if is_connected else None, "flow": _flow_view(user.id),
     }
@@ -417,6 +422,22 @@ def key_enter(
     except GoogleError as e:
         raise _google_error(e)
     runner.trigger(user.id)
+    return _status(session, user, runner, request)
+
+
+@router.post("/key/change")
+def key_change(
+    request: Request, body: PasswordChangeIn, session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http),
+    runner: SyncRunner = Depends(get_sync_runner),
+):
+    """A new sync password for the same data: the key in Drive is wrapped again, nothing else changes."""
+    _, drive = _drive(session, user, http)
+    try:
+        cloud.change_password(session, user, drive, body.current, body.new)
+    except cloud.NeedsPassword:
+        raise AppError("sync_needs_password", "Unlock sync with the sync password first.", 409)
+    except GoogleError as e:
+        raise _google_error(e)
     return _status(session, user, runner, request)
 
 

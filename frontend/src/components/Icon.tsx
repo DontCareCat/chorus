@@ -50,6 +50,9 @@ import lyricsIcon from "@material-symbols/svg-400/outlined/lyrics.svg?raw";
 import libraryMusic from "@material-symbols/svg-400/outlined/library_music.svg?raw";
 import contentPaste from "@material-symbols/svg-400/outlined/content_paste.svg?raw";
 
+import eyeSvg from "@material-symbols/svg-400/outlined/visibility.svg?raw";
+import eyeOffSvg from "@material-symbols/svg-400/outlined/visibility_off.svg?raw";
+import lockSvg from "@material-symbols/svg-400/outlined/lock.svg?raw";
 import cloudSvg from "@material-symbols/svg-400/outlined/cloud.svg?raw";
 import cloudOffSvg from "@material-symbols/svg-400/outlined/cloud_off.svg?raw";
 import checkCircleSvg from "@material-symbols/svg-400/outlined/check_circle.svg?raw";
@@ -116,6 +119,9 @@ const PATHS = {
   moveAll: pathOf(swapHoriz),
   restore: pathOf(historyIcon),
   ripple: pathOf(lowPriority),
+  eye: pathOf(eyeSvg),
+  eyeOff: pathOf(eyeOffSvg),
+  lock: pathOf(lockSvg),
   cloud: pathOf(cloudSvg),
   cloudOff: pathOf(cloudOffSvg),
   checkCircle: pathOf(checkCircleSvg),

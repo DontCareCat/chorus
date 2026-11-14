@@ -5,28 +5,26 @@ import type { SyncBackupDto, SyncStatusDto } from "../services/api";
 
 const api = vi.hoisted(() => ({
   syncStatus: vi.fn(), syncConnect: vi.fn(), syncPoll: vi.fn(), syncCancel: vi.fn(), syncDisconnect: vi.fn(), syncSettings: vi.fn(), syncNow: vi.fn(), syncDevices: vi.fn(),
-  syncForget: vi.fn(), syncBackups: vi.fn(), syncBackUp: vi.fn(), syncRestore: vi.fn(), syncStorage: vi.fn(), syncRemoveAudio: vi.fn(), backupFile: vi.fn(), restoreFile: vi.fn(),
+  syncForget: vi.fn(), syncBackups: vi.fn(), syncStorage: vi.fn(), syncRemoveAudio: vi.fn(), syncOauthStart: vi.fn(), syncKeySet: vi.fn(), syncKeyEnter: vi.fn(), syncKeyChange: vi.fn(), syncKeyReset: vi.fn(),
 }));
 vi.mock("../services/api", async (orig) => ({ ...(await orig<typeof import("../services/api")>()), api }));
 const answer = vi.hoisted(() => ({ confirm: vi.fn(async (_o: unknown) => true) }));
 vi.mock("./Confirm", () => ({ useConfirm: () => answer.confirm }));
-const saved = vi.hoisted(() => vi.fn());
-vi.mock("../lib/save-file", () => ({ saveFile: saved }));
 
 import { ProgressRow, StatusRow, StorageRow, SyncSection } from "./SyncSection";
 
 const base: SyncStatusDto = {
   available: true, guest: false, connected: false, state: "disconnected", error_message: null, google_email: null, enabled: false, audio_enabled: false, backups_enabled: false,
-  backups_keep: 10, device_id: "d1", device_name: "jelly", last_sync_at: null, last_backup_at: null, flow: null,
+  audio_cellular: false, key_step: null, key_created_by: null, connect_mode: "code", oauth_pending: false, backups_keep: 10, device_id: "d1", device_name: "jelly", last_sync_at: null, last_backup_at: null, flow: null,
 };
 const connected = (p: Partial<SyncStatusDto> = {}): SyncStatusDto => ({
   ...base, connected: true, state: "synced", google_email: "ye@example.test", enabled: true, backups_enabled: true, last_sync_at: new Date(Date.now() - 2 * 60_000).toISOString(),
   last_backup_at: new Date().toISOString(), ...p,
 });
 const backups: SyncBackupDto[] = [
-  { id: "b1", created: new Date().toISOString(), device: "jelly", size: Math.round(1.8 * 1024 * 1024), auto: true, kind: "auto" },
-  { id: "b2", created: new Date(Date.now() - 86_400_000).toISOString(), device: "Pixel 8", size: Math.round(1.7 * 1024 * 1024), auto: false, kind: "manual" },
-  { id: "b3", created: new Date(Date.now() - 3 * 86_400_000).toISOString(), device: "jelly", size: Math.round(1.7 * 1024 * 1024), auto: false, kind: "restore" },
+  { id: "b1", name: "n1", created: new Date().toISOString(), device: "jelly", size: Math.round(1.8 * 1024 * 1024), auto: true, kind: "auto" },
+  { id: "b2", name: "n2", created: new Date(Date.now() - 86_400_000).toISOString(), device: "Pixel 8", size: Math.round(1.7 * 1024 * 1024), auto: false, kind: "manual" },
+  { id: "b3", name: "n3", created: new Date(Date.now() - 3 * 86_400_000).toISOString(), device: "jelly", size: Math.round(1.7 * 1024 * 1024), auto: false, kind: "restore" },
 ];
 const devices = [
   { device_id: "d1", name: "jelly", last_seen: new Date().toISOString(), kind: "server", this_device: true },
@@ -57,9 +55,10 @@ describe("not connected", () => {
     expect(screen.getByText("Google Drive")).not.toBeNull();
     const btn = screen.getByRole("button", { name: "Connect Google Drive" });
     expect(btn.className).toBe("btn");
-    expect(screen.getByText(/private app folder in your Drive/)).not.toBeNull();
+    expect(screen.getByText(/a private app folder for your sync data and backups \(encrypted\)/)).not.toBeNull();
     expect(screen.queryByText("Audio files")).toBeNull(); // not drawn until Drive is connected
-    expect(screen.getByText("Backup file")).not.toBeNull(); // the Backups card holds only the file row
+    expect(screen.getByRole("link", { name: /Backups/ }).getAttribute("href")).toBe("#/settings/backups"); // the Backups card is one row that opens the sub-page
+    expect(screen.getByText("Save to a file or restore from one")).not.toBeNull();
     expect(screen.queryByText("Automatic backups")).toBeNull();
   });
   it("says so when the server has no Google client, and tells only the administrator what to add", async () => {
@@ -155,7 +154,9 @@ describe("connected", () => {
     expect(screen.queryByRole("button", { name: "Forget jelly" })).toBeNull(); // this device has no button
     expect(screen.getByRole("button", { name: "Forget Pixel 8" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Disconnect" }).className).toContain("danger");
-    expect([...document.querySelectorAll(".scard-sub")].map((e) => e.textContent)).toEqual(["Audio files", "Backups"]);
+    expect([...document.querySelectorAll(".scard-sub")].map((e) => e.textContent)).toEqual(["Audio files"]);
+    expect(screen.getByText("Sync password")).not.toBeNull();
+    await waitFor(() => expect(screen.getByRole("link", { name: /Backups/ }).textContent).toContain("3 on Drive · last today at"));
   });
   it("Sync now asks the server and shows its answer", async () => {
     await show(connected());
@@ -248,65 +249,141 @@ describe("audio files", () => {
   });
 });
 
-describe("backups", () => {
-  it("shows the switch, the stepper, Back up now with the last backup and Restore with the count", async () => {
-    await show(connected());
-    expect(screen.getByRole("switch", { name: "Automatic backups" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("10")).not.toBeNull();
-    await screen.findByText("3 backups in your Drive");
-    expect(screen.getByText(/Last backup today at \d\d:\d\d · 1\.8 MB/)).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Automatic backups to keep: More" }));
-    await waitFor(() => expect(api.syncSettings).toHaveBeenCalledWith({ backups_keep: 11 }));
+
+describe("sign-in", () => {
+  it("opens a Google pop-up when the address allows it, and waits with Cancel", async () => {
+    await show({ ...base, connect_mode: "popup" });
+    const popup = { closed: false, close: vi.fn() } as unknown as Window;
+    const open = vi.spyOn(window, "open").mockReturnValue(popup);
+    api.syncOauthStart.mockResolvedValue({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" });
+    api.syncStatus.mockResolvedValue({ ...base, connect_mode: "popup", oauth_pending: true });
+    fireEvent.click(screen.getByRole("button", { name: "Connect Google Drive" }));
+    await screen.findByText("Finish signing in in the Google window.");
+    expect(open).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/v2/auth?x=1", "chorus-google", expect.stringContaining("popup=yes"));
+    expect(screen.queryByText("ABCD-EFGH")).toBeNull(); // no code in this mode
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(api.syncCancel).toHaveBeenCalled());
+    expect(popup.close).toHaveBeenCalled();
+    open.mockRestore();
   });
-  it("backs up now: the button says so while it works", async () => {
-    await show(connected());
-    let done!: () => void;
-    api.syncBackUp.mockReturnValue(new Promise((r) => { done = () => r(backups[0]); }));
-    fireEvent.click(screen.getByRole("button", { name: "Back up now" }));
-    expect((await screen.findByRole("button", { name: "Backing up…" }) as HTMLButtonElement).disabled).toBe(true);
-    done();
-    await waitFor(() => expect(say).toHaveBeenCalledWith("ok", "Backed up to Drive"));
+  it("says so when the browser blocked the pop-up, and offers Try again", async () => {
+    await show({ ...base, connect_mode: "popup" });
+    vi.spyOn(window, "open").mockReturnValue(null);
+    api.syncOauthStart.mockResolvedValue({ url: "https://accounts.google.com/x" });
+    fireEvent.click(screen.getByRole("button", { name: "Connect Google Drive" }));
+    expect(await screen.findByText("The Google window was blocked")).not.toBeNull();
+    expect(screen.getByText("Allow pop-ups for this address in your browser, then try again.")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" }).className).toBe("btn small");
+    expect(api.syncCancel).toHaveBeenCalled();
   });
-  it("lists the backups newest first with the kind written, and a row asks before it restores", async () => {
-    await show(connected());
-    await screen.findByText("3 backups in your Drive");
-    fireEvent.click(screen.getByRole("button", { name: "Restore…" }));
-    const dlg = await screen.findByRole("dialog", { name: "Restore from Drive" });
-    const rows = within(dlg).getAllByRole("button").filter((b) => b.classList.contains("bk"));
-    expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringMatching(/^Today, \d\d:\d\djelly · 1\.8 MB · automatic$/),
-      expect.stringMatching(/^(Yesterday|\d+ \w+), \d\d:\d\dPixel 8 · 1\.7 MB · made by you$/),
-      expect.stringMatching(/jelly · 1\.7 MB · before a restore$/),
-    ]);
-    expect(within(dlg).getByText("Pick a backup. Chorus asks before anything changes.")).not.toBeNull();
-    expect(within(dlg).getByText("3 backups · the last 10 automatic ones and every backup you made yourself")).not.toBeNull();
-    api.syncRestore.mockResolvedValue({ songs: 1, games: 0, words: 0, playlists: 0, saved_as: "x" });
-    fireEvent.click(rows[1]!);
-    await waitFor(() => expect(api.syncRestore).toHaveBeenCalledWith("b2"));
-    expect(answer.confirm.mock.calls[0]![0]).toMatchObject({ action: "Restore", body: expect.stringContaining("A copy of what is here now is saved first.") });
-    expect(say).toHaveBeenCalledWith("ok", "Backup restored");
+  it("is the same as Cancel when the pop-up is closed without finishing", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await show({ ...base, connect_mode: "popup" });
+    const popup = { closed: false, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
+    api.syncOauthStart.mockResolvedValue({ url: "https://accounts.google.com/x" });
+    api.syncStatus.mockResolvedValue({ ...base, connect_mode: "popup", oauth_pending: true });
+    fireEvent.click(screen.getByRole("button", { name: "Connect Google Drive" }));
+    await screen.findByText("Finish signing in in the Google window.");
+    popup.closed = true;
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await waitFor(() => expect(say).toHaveBeenCalledWith("error", "Google Drive was not connected."));
+    expect(api.syncCancel).toHaveBeenCalled();
   });
-  it("brings the list back when the restore is not confirmed", async () => {
-    await show(connected());
-    await screen.findByText("3 backups in your Drive");
-    fireEvent.click(screen.getByRole("button", { name: "Restore…" }));
-    const dlg = await screen.findByRole("dialog", { name: "Restore from Drive" });
-    answer.confirm.mockResolvedValue(false);
-    fireEvent.click(within(dlg).getAllByRole("button").find((b) => b.classList.contains("bk"))!);
-    await waitFor(() => expect(answer.confirm).toHaveBeenCalled());
-    await screen.findByRole("dialog", { name: "Restore from Drive" });
-    expect(api.syncRestore).not.toHaveBeenCalled();
+  it("shows the code (not a pop-up) on a LAN address, with the reason", async () => {
+    await show({ ...base, connect_mode: "code", flow: { user_code: "ABCD-EFGH", verification_url: "https://www.google.com/device", expires_in: 900 } });
+    expect(screen.getByText("ABCD-EFGH")).not.toBeNull();
+    expect(screen.getByText("Google only signs in on this address with a code.").tagName).toBe("B");
   });
-  it("saves the backup file and restores from a chosen file after asking", async () => {
-    await show(base);
-    api.backupFile.mockResolvedValue(new Blob(["{}"]));
-    fireEvent.click(screen.getByRole("button", { name: "Save to file" }));
-    await waitFor(() => expect(saved).toHaveBeenCalled());
-    expect(saved.mock.calls[0]![0]).toMatch(/^chorus-backup-\d{4}-\d\d-\d\d\.json$/);
-    api.restoreFile.mockResolvedValue({ songs: 0, games: 0, words: 0, playlists: 0, saved_as: "x" });
-    const input = screen.getByLabelText("Restore from file", { selector: "input" }) as HTMLInputElement;
-    fireEvent.change(input, { target: { files: [new File(["{}"], "b.json")] } });
-    await waitFor(() => expect(api.restoreFile).toHaveBeenCalled());
-    expect(answer.confirm.mock.calls[0]![0]).toMatchObject({ title: "Restore this backup?" });
+});
+
+describe("sync password", () => {
+  const setStep = () => ({ ...connected(), state: "password" as const, key_step: "set" as const });
+  it("asks the first device for a password, twice, and says Chorus cannot recover it", async () => {
+    await show(setStep());
+    expect(screen.getByText("Set a sync password")).not.toBeNull();
+    expect(screen.getByText(/Song files in the Chorus folder are not encrypted\./)).not.toBeNull();
+    expect(screen.getByText("Chorus can’t recover this password.")).not.toBeNull();
+    const set = screen.getByRole("button", { name: "Set password" }) as HTMLButtonElement;
+    expect(set.disabled).toBe(true);
+    const [first, second] = [screen.getByLabelText("Sync password"), screen.getByLabelText("Repeat it")] as HTMLInputElement[];
+    expect([first!.type, first!.autocomplete]).toEqual(["password", "new-password"]);
+    fireEvent.change(first!, { target: { value: "short" } });
+    fireEvent.change(second!, { target: { value: "short" } });
+    expect(set.disabled).toBe(true); // under 8 characters
+    fireEvent.change(first!, { target: { value: "long enough pw" } });
+    expect(screen.getByText("The passwords don’t match.")).not.toBeNull();
+    fireEvent.change(second!, { target: { value: "long enough pw" } });
+    expect(set.disabled).toBe(false);
+    api.syncKeySet.mockResolvedValue(connected());
+    fireEvent.click(set);
+    await waitFor(() => expect(api.syncKeySet).toHaveBeenCalledWith("long enough pw"));
+    await screen.findByText("Up to date");
+    expect(say).toHaveBeenCalledWith("ok", "Sync is on");
+  });
+  it("shows and hides the password", async () => {
+    await show(setStep());
+    const field = screen.getByLabelText("Sync password") as HTMLInputElement;
+    fireEvent.click(screen.getAllByRole("button", { name: "Show password" })[0]!);
+    expect(field.type).toBe("text");
+    fireEvent.click(screen.getAllByRole("button", { name: "Hide password" })[0]!);
+    expect(field.type).toBe("password");
+  });
+  it("Cancel in the set step disconnects", async () => {
+    await show(setStep());
+    api.syncDisconnect.mockResolvedValue(base);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await screen.findByRole("button", { name: "Connect Google Drive" });
+  });
+  it("asks another device for it, naming where it was set, and refuses a wrong one in the field", async () => {
+    await show({ ...connected(), state: "password", key_step: "enter", key_created_by: { device: "Pixel 8", at: "2026-11-12T08:00:00Z" } });
+    expect(screen.getByText(/set on your first device \(Pixel 8, 12 Nov\)\./)).not.toBeNull();
+    const field = screen.getByLabelText("Sync password") as HTMLInputElement;
+    expect(field.autocomplete).toBe("current-password");
+    const unlock = screen.getByRole("button", { name: "Unlock" }) as HTMLButtonElement;
+    expect(unlock.disabled).toBe(true);
+    const { ApiError } = await import("../services/api");
+    api.syncKeyEnter.mockRejectedValueOnce(new ApiError("wrong_sync_password", "no", 422));
+    fireEvent.change(field, { target: { value: "wrong one" } });
+    fireEvent.click(unlock);
+    const err = await screen.findByText("That password doesn’t open your sync data. Try again.");
+    expect(err.getAttribute("role")).toBe("alert");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    api.syncKeyEnter.mockResolvedValueOnce(connected());
+    fireEvent.change(field, { target: { value: "right one" } });
+    expect(screen.queryByText("That password doesn’t open your sync data. Try again.")).toBeNull(); // typing clears the error
+    fireEvent.click(unlock);
+    await screen.findByText("Up to date");
+  });
+  it("Forgot it? Start over asks first, then shows the set step", async () => {
+    await show({ ...connected(), state: "password", key_step: "enter" });
+    api.syncKeyReset.mockResolvedValue({ ...connected(), state: "password", key_step: "set" });
+    fireEvent.click(screen.getByRole("button", { name: "Forgot it? Start over" }));
+    await screen.findByText("Set a sync password");
+    expect(answer.confirm.mock.calls[0]![0]).toMatchObject({ title: "Start over with a new sync password?", action: "Start over" });
+  });
+  it("changes the password in a window with three fields", async () => {
+    await show(connected());
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    const dlg = await screen.findByRole("dialog", { name: "Change sync password" });
+    const change = within(dlg).getByRole("button", { name: "Change password" }) as HTMLButtonElement;
+    expect(change.disabled).toBe(true);
+    fireEvent.change(within(dlg).getByLabelText("Current password"), { target: { value: "old password" } });
+    fireEvent.change(within(dlg).getByLabelText("New password"), { target: { value: "new password 1" } });
+    fireEvent.change(within(dlg).getByLabelText("Repeat the new password"), { target: { value: "new password 1" } });
+    expect(change.disabled).toBe(false);
+    api.syncKeyChange.mockResolvedValue(connected());
+    fireEvent.click(change);
+    await waitFor(() => expect(api.syncKeyChange).toHaveBeenCalledWith("old password", "new password 1"));
+    expect(say).toHaveBeenCalledWith("ok", "Sync password changed");
+  });
+});
+
+describe("audio files on the web", () => {
+  it("says where song files go and has no mobile-data switch (that is Android's)", async () => {
+    await show(connected());
+    expect(screen.getByText("Where song files go")).not.toBeNull();
+    expect(screen.getByText("To a “Chorus” folder you can see in your Drive, and into this server’s library.")).not.toBeNull();
+    expect(screen.queryByText("Use mobile data")).toBeNull();
   });
 });

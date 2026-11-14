@@ -445,7 +445,7 @@ export interface PlaylistDetailDto {
   songs: PlaylistSongDto[];
 }
 
-export type SyncState = "disconnected" | "never" | "synced" | "syncing" | "paused" | "offline" | "auth" | "quota" | "newer_schema" | "unreachable";
+export type SyncState = "disconnected" | "password" | "never" | "synced" | "syncing" | "paused" | "offline" | "auth" | "quota" | "newer_schema" | "unreachable";
 
 export interface SyncStatusDto {
   available: boolean;
@@ -456,8 +456,15 @@ export interface SyncStatusDto {
   google_email: string | null;
   enabled: boolean;
   audio_enabled: boolean;
+  audio_cellular: boolean;
   backups_enabled: boolean;
   backups_keep: number;
+  /** the sync password step the account is at: set (first device), enter (another device), or none */
+  key_step: "set" | "enter" | null;
+  key_created_by: { device: string; at: string } | null;
+  /** how this page signs in: a Google pop-up, the code at google.com/device, or not at all */
+  connect_mode: "popup" | "code" | null;
+  oauth_pending: boolean;
   device_id: string | null;
   device_name: string | null;
   last_sync_at: string | null;
@@ -466,7 +473,7 @@ export interface SyncStatusDto {
 }
 
 export interface SyncDeviceDto { device_id: string; name: string; last_seen: string; kind: string; this_device: boolean }
-export interface SyncBackupDto { id: string; created: string; device: string; size: number; auto: boolean; kind: "auto" | "manual" | "restore" }
+export interface SyncBackupDto { id: string; name: string; created: string; device: string; size: number; auto: boolean; kind: "auto" | "manual" | "restore" }
 export interface SyncStorageDto { limit: number | null; usage: number; chorus: number; audio_files: number; audio_bytes: number }
 export interface RestoreResultDto { songs: number; games: number; words: number; playlists: number; saved_as: string }
 
@@ -549,6 +556,17 @@ export const api = {
   syncStatus: () => request<SyncStatusDto>("/api/sync/status"),
   syncConnect: () => request<NonNullable<SyncStatusDto["flow"]>>("/api/sync/connect", { method: "POST" }),
   syncPoll: () => request<{ status: "none" | "pending" | "connected" | "expired" | "denied"; google_email?: string }>("/api/sync/connect/poll"),
+  syncOauthStart: () => request<{ url: string }>("/api/sync/oauth/start", { method: "POST" }),
+  syncKeySet: (password: string) => request<SyncStatusDto>("/api/sync/key/set", json("POST", { password })),
+  syncKeyEnter: (password: string) => request<SyncStatusDto>("/api/sync/key/enter", json("POST", { password })),
+  syncKeyChange: (current: string, next: string) => request<SyncStatusDto>("/api/sync/key/change", json("POST", { current, new: next })),
+  syncKeyReset: () => request<SyncStatusDto>("/api/sync/key/reset", { method: "POST" }),
+  syncBackupDelete: (id: string) => request<SyncBackupDto[]>(`/api/sync/backups/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  syncBackupFile: async (id: string): Promise<Blob> => {
+    const res = await fetch(`/api/sync/backups/${encodeURIComponent(id)}/download`).catch(() => null);
+    if (!res?.ok) throw new ApiError("backup", "The backup could not be downloaded.", res?.status ?? 0);
+    return res.blob();
+  },
   syncCancel: () => request<{ ok: boolean }>("/api/sync/connect/cancel", { method: "POST" }),
   syncDisconnect: () => request<SyncStatusDto>("/api/sync/disconnect", { method: "POST" }),
   syncSettings: (s: Partial<Pick<SyncStatusDto, "enabled" | "audio_enabled" | "backups_enabled" | "backups_keep" | "device_name">>) => request<SyncStatusDto>("/api/sync/settings", json("PUT", s)),

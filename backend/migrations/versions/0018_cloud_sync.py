@@ -54,6 +54,7 @@ def upgrade() -> None:
         sa.Column("audio_cellular", sa.Boolean(), nullable=False, server_default="0"),
         sa.Column("data_key_enc", sa.Text(), nullable=True),  # the unwrapped data key, encrypted like the refresh token (see services/sync/crypto.py)
         sa.Column("key_id", sa.String(16), nullable=True),
+        sa.Column("key_info", sa.Text(), nullable=True),  # JSON {device, at}: who made the sync password and when (shown when another device is asked for it)
         sa.Column("key_state", sa.String(8), nullable=False, server_default="check"),  # check | set (first device: choose a password) | enter (join: type it) | ready
         sa.Column("last_backup_at", UTCDateTime(), nullable=True),
         sa.Column("last_backup_hash", sa.String(64), nullable=True),

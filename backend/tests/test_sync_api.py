@@ -338,3 +338,28 @@ def test_backups_download_delete_and_audio_cellular(drive_api, tmp_path):
     assert api.delete(f"/api/sync/backups/{made['id']}").json() == []
     assert api.delete("/api/sync/backups/nope").status_code == 404
     assert api.get(f"/api/sync/backups/{made['id']}/download").status_code in (404, 502)
+
+
+def test_change_the_sync_password(drive_api):
+    api = drive_api
+    connect(api)
+    poll_until_connected(api)
+    s = key_set(api, "the first password")
+    assert s["key_created_by"]["device"] and s["key_created_by"]["at"]
+    assert api.post("/api/sync/key/change", json={"current": "nope nope nope", "new": "a second password"}).json()["error"]["code"] == "wrong_sync_password"
+    assert api.post("/api/sync/key/change", json={"current": "the first password", "new": "short"}).json()["error"]["code"] == "weak_sync_password"
+    key_file = api.fake.named("chorus-sync/v1/key.json")[0]
+    before = key_file["content"]
+    assert api.post("/api/sync/key/change", json={"current": "the first password", "new": "a second password"}).status_code == 200
+    assert api.fake.named("chorus-sync/v1/key.json")[0]["content"] != before
+    from app.services.sync import crypto
+
+    doc = json.loads(api.fake.named("chorus-sync/v1/key.json")[0]["content"])
+    assert crypto.unwrap(doc, "a second password") == crypto.unwrap(json.loads(before), "the first password")  # the same data key
+    api.runner.tick()
+    assert api.post("/api/sync/disconnect").status_code == 200
+    connect(api)
+    poll_until_connected(api)
+    assert api.get("/api/sync/status").json()["key_step"] == "enter"
+    assert api.post("/api/sync/key/enter", json={"password": "the first password"}).status_code == 422
+    assert api.post("/api/sync/key/enter", json={"password": "a second password"}).status_code == 200

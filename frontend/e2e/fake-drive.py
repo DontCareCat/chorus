@@ -6,6 +6,8 @@
 Signing in is approved after two polls (about a second). The device list, uploaded files and a few switches can be read and set over
 /fake/* (see below), so a check can play "another device" by putting a state file into the Drive.
     GET  /fake/files            the files (name, appProperties, size)
+    GET  /fake/last-auth        the query of the last sign-in popup request (PKCE challenge, scope, redirect_uri)
+    GET  /fake/raw?name=..      one file's bytes
     POST /fake/put?name=..&kind=device&deviceId=..   body = file bytes: a file as another device would upload it
     POST /fake/set?offline=1&quota_full=0&approve_after=2    knobs
     POST /fake/revoke           the person removes the app's access
@@ -48,6 +50,11 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/fake/files":
             out = [{"id": f["id"], "name": f["name"], "appProperties": f["appProperties"], "size": len(f["content"])} for f in google.files.values()]
             return self._send(200, {"Content-Type": "application/json"}, json.dumps(out).encode())
+        if u.path == "/fake/last-auth":
+            return self._send(200, {"Content-Type": "application/json"}, json.dumps(google.last_auth).encode())
+        if u.path == "/fake/raw":  # a file's bytes as text (latin-1), to look at what is stored
+            f = next(f for f in google.files.values() if f["name"] == q["name"])
+            return self._send(200, {"Content-Type": "text/plain; charset=latin-1"}, f["content"])
         if u.path == "/fake/put":
             props = {k: v for k, v in q.items() if k != "name"}
             google._store(None, {"name": q["name"], "parents": ["appDataFolder"], "appProperties": props}, body)

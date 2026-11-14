@@ -31,7 +31,7 @@ describe("every free-text field in the app", () => {
     // each <input ... /> element up to its closing "/>" (attributes may span lines and contain "=>")
     return [...text.matchAll(/<input\b([\s\S]*?)\/>/g)].map((m) => ({ file: p.replace(root, ""), tag: m[0] }));
   });
-  const freeText = inputs.filter(({ tag }) => !/type="(checkbox|radio|file|range|number|password)"/.test(tag));
+  const freeText = inputs.filter(({ tag }) => !/type="(checkbox|radio|file|range|number|password)"/.test(tag) && !/type=\{shown \? "text" : "password"\}/.test(tag)); // (the password field's own show / hide switches type)
 
   it("finds the text fields (so this check cannot pass by finding nothing)", () => {
     expect(freeText.length).toBeGreaterThanOrEqual(10);

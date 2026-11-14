@@ -98,3 +98,9 @@ export function storageShares(s: { limit: number | null; usage: number; chorus: 
   const chorus = Math.min(s.chorus, s.usage);
   return { chorus: chorus / limit, other: Math.max(0, s.usage - chorus) / limit, free: Math.max(0, limit - s.usage) / limit };
 }
+
+/** A backup's time inside a sentence: "the backup from today, 09:12", "the backup from 12 Nov, 18:30". */
+export function backupInSentence(iso: string, now: Date = new Date()): string {
+  const title = backupTitle(iso, now);
+  return /^(Today|Yesterday)/.test(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title;
+}

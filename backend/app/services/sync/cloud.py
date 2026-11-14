@@ -67,7 +67,9 @@ def check_key(session: Session, user: User, drive: Drive) -> str:
     if not files:
         _forget_key(st, "set")
     else:
-        found = (files[0].get("appProperties") or {}).get("keyId")
+        props = files[0].get("appProperties") or {}
+        st.key_info = json.dumps({"device": props.get("deviceName", ""), "at": props.get("created", "")})
+        found = props.get("keyId")
         if not (st.data_key_enc and st.key_id and st.key_id == found):
             _forget_key(st, "enter")
         elif st.key_state != "ready":
@@ -83,7 +85,10 @@ def set_password(session: Session, user: User, drive: Drive, password: str) -> N
     if len(password) < crypto.MIN_PASSWORD:
         raise AppError("weak_sync_password", f"Use at least {crypto.MIN_PASSWORD} characters for the sync password.", 422)
     doc, key = crypto.new_key(password)
-    drive.create(crypto.KEY_FILE, json.dumps(doc).encode(), {"kind": "key", "keyId": doc["keyId"]}, mime="application/json")
+    now = utcnow()
+    props = {"kind": "key", "keyId": doc["keyId"], "deviceName": st.device_name.encode()[:100].decode(errors="ignore"), "created": now.isoformat()}
+    drive.create(crypto.KEY_FILE, json.dumps(doc).encode(), props, mime="application/json")
+    st.key_info = json.dumps({"device": st.device_name, "at": props["created"]})
     _store_key(st, key, doc["keyId"])
     session.commit()
 
@@ -104,6 +109,25 @@ def enter_password(session: Session, user: User, drive: Drive, password: str) ->
         raise AppError("sync_key_unreadable", str(e), 422)
     _store_key(st, key, doc["keyId"])
     session.commit()
+
+
+def change_password(session: Session, user: User, drive: Drive, current: str, new: str) -> None:
+    """The same data key, wrapped by a new password: the files in Drive are not touched, and devices that already have the key keep working."""
+    st = ensure_state(session, user)
+    data_key(st)  # connected and unlocked
+    if len(new) < crypto.MIN_PASSWORD:
+        raise AppError("weak_sync_password", f"Use at least {crypto.MIN_PASSWORD} characters for the sync password.", 422)
+    files = drive.list(KEY_QUERY)
+    if not files:
+        raise AppError("sync_key_missing", "There is no sync password in this Google account any more.", 409)
+    try:
+        key = crypto.unwrap(crypto.parse_key_file(drive.get_media(files[0]["id"])), current)
+    except crypto.WrongPassword:
+        raise AppError("wrong_sync_password", "That is not the sync password.", 422)
+    except crypto.BadFile as e:
+        raise AppError("sync_key_unreadable", str(e), 422)
+    doc, _ = crypto.new_key(new, data_key=key, key_id=st.key_id)
+    drive.update(files[0]["id"], json.dumps(doc).encode(), files[0].get("appProperties"), mime="application/json")
 
 
 def start_over(session: Session, user: User, drive: Drive) -> None:

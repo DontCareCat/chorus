@@ -1,5 +1,12 @@
 # Changelog
 
+## Cloud sync, web side (beta 0.3.0, steps 3-4)
+- Settings > Sync: connect Google Drive (a Google pop-up at localhost / an https name, the code at google.com/device on a LAN address), a sync password (set on the first device, entered on the others, changed, "Start over" when forgotten), status line, devices (Forget), Audio files card, and a **Backups** sub-page (`#/settings/backups`: automatic switch, how many to keep, Back up now, the list with Restore / Download / Delete, Save to / Restore from a file).
+- Everything Chorus keeps in the hidden Drive folder (device states, backups) is encrypted with AES-256-GCM under a data key that the sync password wraps (scrypt); format in `app/services/sync/crypto.py`, vectors in `shared/sync-crypto-vectors.json`. Scopes: `drive.appdata drive.file openid email` (the visible "Chorus" folder for audio comes with audio sync).
+- Background sync runner (`app/services/sync/runner.py`): at start, 30 s after a change, every 15 min, Sync now; backoff and a status for offline, sign-in needed, Drive full, newer app on another device. API under `/api/sync/*`. Google client from `GOOGLE_CLIENT_ID/SECRET` (device code), `GOOGLE_WEB_CLIENT_ID/SECRET` (pop-up), env, `config.toml` or `~/.chorus-google.toml`.
+- Songs known only from another device show "In the cloud" in the library (`source: "cloud"`).
+- Tests: `backend/tests/fake_drive.py` (fake Google sign-in and Drive), `frontend/e2e/sync.cjs` (two servers through one fake Drive).
+
 ## Cloud sync groundwork (web, beta 0.3.0, steps 1-2: no Google code yet)
 - `shared/sync-vectors.json`: merge cases (last-writer-wins by hybrid logical clock, ties by device id, tombstones against earlier and later edits, dictionary review state, playlists, per-key settings, insert-only games, newer schema skipped), read by the Python tests (the Android TS tests will read the same file).
 - `app/services/sync/`: `hlc.py` (clock), `model.py` (the `chorus-sync` state document, schema 1), `merge.py` (pure), `export.py` / `apply.py` (database to state and back; a song only another device has becomes a `cloud` song, unavailable until its audio arrives), `track.py` (a `before_flush` hook stamps `sync_updated_at` and writes tombstones, so no service needed changing), `backup.py`.

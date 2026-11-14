@@ -34,6 +34,22 @@ export const stepValue = (v: number, dir: 1 | -1, step: (v: number) => number, m
 };
 const ROLE = (u: UserDto) => (u.is_guest ? en.settings.roles.guest : u.is_admin ? en.settings.roles.admin : en.settings.roles.member);
 
+/** The sections of the page, in order (also the index of the sub-pages). */
+export function settingsSections(account: boolean, server: boolean): { id: string; title: string }[] {
+  return [
+    ...(account ? [{ id: "account", title: en.settings.sections.account }] : []),
+    { id: "appearance", title: en.settings.sections.appearance },
+    { id: "lyrics", title: en.settings.sections.lyrics },
+    { id: "playing", title: en.settings.sections.playing },
+    { id: "dictionary", title: en.settings.sections.dictionary },
+    { id: "library", title: en.settings.sections.library },
+    { id: "sync", title: en.settings.sections.sync },
+    ...(server ? [{ id: "server", title: en.settings.sections.server }] : []),
+    { id: "about", title: en.settings.sections.about },
+  ];
+}
+export const JUMP_KEY = "chorus-settings-jump";
+
 export function SettingsPage() {
   const { user, state, refresh, signOut } = useAuth();
   const phone = useLayout() === "phone";
@@ -60,18 +76,16 @@ export function SettingsPage() {
 
   const admin = !!user?.is_admin;
   const show = { server: admin, account: user !== null };
-  const sections = [
-    ...(show.account ? [{ id: "account", title: en.settings.sections.account }] : []),
-    { id: "appearance", title: en.settings.sections.appearance },
-    { id: "lyrics", title: en.settings.sections.lyrics },
-    { id: "playing", title: en.settings.sections.playing },
-    { id: "dictionary", title: en.settings.sections.dictionary },
-    { id: "library", title: en.settings.sections.library },
-    { id: "sync", title: en.settings.sections.sync },
-    ...(show.server ? [{ id: "server", title: en.settings.sections.server }] : []),
-    { id: "about", title: en.settings.sections.about },
-  ];
+  const sections = settingsSections(show.account, show.server);
   const [current, jump] = useSectionSpy(sections.map((s) => s.id));
+  useEffect(() => { // a sub-page's section index sent us here to a section
+    if (!form) return;
+    const target = sessionStorage.getItem(JUMP_KEY);
+    if (!target) return;
+    sessionStorage.removeItem(JUMP_KEY);
+    setTimeout(() => jump(target), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form !== null]);
 
   if (loaded.error) return <p className="notice error">{loaded.error.message}</p>;
   if (!form) { // the page's frame is already in place: the heading, the section list and an empty card, so nothing moves when the settings arrive

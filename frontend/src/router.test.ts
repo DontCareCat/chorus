@@ -6,6 +6,7 @@ describe("parseRoute", () => {
     expect(parseRoute("")).toEqual({ name: "library" });
     expect(parseRoute("#/")).toEqual({ name: "library" });
     expect(parseRoute("#/settings")).toEqual({ name: "settings" });
+    expect(parseRoute("#/settings/backups")).toEqual({ name: "backups" });
     expect(parseRoute("#/songs/12")).toEqual({ name: "song", songId: 12 });
     expect(parseRoute("#/scores")).toEqual({ name: "scores", song: null });
     expect(parseRoute("#/scores/all")).toEqual({ name: "scores", song: "all" });

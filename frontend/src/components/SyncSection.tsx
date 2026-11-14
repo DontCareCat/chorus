@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useConfirm } from "./Confirm";
 import { Dialog } from "./Dialog";
+import { PasswordField } from "./PasswordField";
 import { Icon } from "./Icon";
-import { ActionRow, SettingsSection, SettingsSub, StepperRow, SwitchRow } from "./SettingsKit";
+import { ActionRow, Chevron, SettingsSection, SettingsSub, SwitchRow } from "./SettingsKit";
 import { useAsync } from "../hooks/useAsync";
 import { useSync } from "../hooks/useSync";
 import { en } from "../i18n/en";
-import { saveFile } from "../lib/save-file";
-import { backupTitle, backupWhen, bytes, countdown, deviceIcon, deviceMeta, statusLine, storageShares } from "../lib/sync";
+import { backupWhen, bytes, countdown, deviceIcon, deviceMeta, statusLine, storageShares } from "../lib/sync";
 import type { StatusTone } from "../lib/sync";
 import { paths } from "../router";
 import { api, ApiError } from "../services/api";
-import type { SyncBackupDto, SyncStatusDto, SyncStorageDto } from "../services/api";
+import type { SyncStatusDto, SyncStorageDto } from "../services/api";
 
 const t = en.sync;
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : en.errors.generic);
@@ -90,7 +90,7 @@ function CodeCard({ status, secondsLeft, onCancel, say }: { status: SyncStatusDt
   return (
     <>
       <div className="srow" data-kind="code">
-        <div className="srow-text"><strong>{t.connectingTitle}</strong><small>{t.connectingHelp}</small></div>
+        <div className="srow-text"><strong>{t.connectingTitle}</strong><small><b className="reason">{t.codeReason}</b> {t.connectingHelp}</small></div>
         <ol className="steps">
           <li><span className="stepn">1</span><div>{t.stepGo} <a className="lnk" href={flow.verification_url} target="_blank" rel="noreferrer">{t.stepGoLink}</a> <span className="ext"><Icon name="external" /></span></div></li>
           <li><span className="stepn">2</span><div>{t.stepEnter}</div></li>
@@ -139,94 +139,6 @@ function DevicesRow({ status }: { status: SyncStatusDto }) {
   );
 }
 
-function BackupsList({ rows, keep, onPick, onClose, phone }: { rows: SyncBackupDto[]; keep: number; onPick: (b: SyncBackupDto) => void; onClose: () => void; phone: boolean }) {
-  const icon = { auto: "restore", manual: "person", restore: "shield" } as const;
-  return (
-    <Dialog title={t.restoreTitle} subtitle={t.restoreSub} onClose={onClose}>
-      {rows.length === 0 ? <p className="muted">{t.noBackups}</p> : (
-        <ul className="bks">
-          {rows.map((b) => (
-            <li key={b.id}>
-              <button type="button" className="bk" onClick={() => onPick(b)} data-kind={b.kind}>
-                <span className="bk-ico"><Icon name={icon[b.kind] ?? "restore"} /></span>
-                <span className="srow-text"><strong>{backupTitle(b.created)}</strong><small>{[b.device, bytes(b.size), t.backupKinds[b.kind]].filter(Boolean).join(" · ")}</small></span>
-                <span className="chev"><Icon name="chevronRight" /></span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!phone && (
-        <div className="dfoot">
-          <small>{t.backupFooter(rows.length, keep)}</small>
-          <button type="button" className="btn secondary" onClick={onClose}>{t.close}</button>
-        </div>
-      )}
-    </Dialog>
-  );
-}
-
-function BackupsCard({ status, say, reload }: { status: SyncStatusDto; say: Say; reload: () => void }) {
-  const connected = status.connected;
-  const backups = useAsync<SyncBackupDto[]>(() => (connected ? api.syncBackups() : Promise.resolve([])), [connected, status.last_backup_at]);
-  const confirm = useConfirm();
-  const [working, setWorking] = useState(false);
-  const [list, setList] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const phone = document.documentElement.dataset.layout === "phone";
-  const rows = backups.data ?? [];
-  const latest = rows[0];
-
-  const change = async (patch: Parameters<typeof api.syncSettings>[0]) => {
-    try { await api.syncSettings(patch); say("ok", en.settings.saved); reload(); } catch (e) { say("error", msg(e)); }
-  };
-  const backUp = async () => {
-    setWorking(true);
-    try { await api.syncBackUp(); say("ok", t.backedUp); backups.reload(); reload(); } catch (e) { say("error", msg(e)); } finally { setWorking(false); }
-  };
-  const pick = async (b: SyncBackupDto) => {
-    setList(false);
-    if (!(await confirm({ title: t.restoreConfirm(backupTitle(b.created)), body: t.restoreConfirmBody, action: t.restoreAction }))) { setList(true); return; }
-    try { await api.syncRestore(b.id); say("ok", t.restored); backups.reload(); reload(); } catch (e) { say("error", msg(e)); }
-  };
-  const save = async () => {
-    try {
-      const blob = await api.backupFile();
-      await saveFile(`chorus-backup-${new Date().toISOString().slice(0, 10)}.json`, "application/json", new Uint8Array(await blob.arrayBuffer()));
-      say("ok", t.fileSaved);
-    } catch (e) { say("error", msg(e)); }
-  };
-  const restoreFile = async (f: File | undefined) => {
-    if (file.current) file.current.value = "";
-    if (!f) return;
-    if (!(await confirm({ title: t.restoreFileConfirm, body: t.restoreFileBody, action: t.restoreAction }))) return;
-    try { await api.restoreFile(f); say("ok", t.restored); backups.reload(); } catch (e) { say("error", msg(e)); }
-  };
-
-  return (
-    <SettingsSub title={t.backupsCard}>
-      {connected && (
-        <>
-          <SwitchRow title={t.autoBackups} help={t.autoBackupsHelp} checked={status.backups_enabled} onChange={(v) => void change({ backups_enabled: v })} />
-          <StepperRow title={t.keep} help={t.keepHelp} value={status.backups_keep} label={t.keepValue(status.backups_keep)} canDown={status.backups_keep > 1} canUp={status.backups_keep < 30} onStep={(d) => void change({ backups_keep: status.backups_keep + d })} />
-          <ActionRow title={t.backUpNow} help={latest ? t.lastBackup(backupWhen(latest.created), bytes(latest.size)) : backups.loading ? undefined : t.noBackupYet}>
-            <button type="button" className="btn secondary small" disabled={working} onClick={() => void backUp()}>{working ? t.backingUp : t.backUpNow}</button>
-          </ActionRow>
-          <ActionRow title={t.restoreDrive} help={backups.data ? t.backupCount(rows.length) : t.backupCountLoading}>
-            <button type="button" className="btn secondary small" disabled={!backups.data} onClick={() => setList(true)}>{t.restoreDots}</button>
-          </ActionRow>
-        </>
-      )}
-      <ActionRow title={t.file} help={t.fileHelp}>
-        <button type="button" className="btn secondary small" onClick={() => void save()}><Icon name="download" />{t.saveFile}</button>
-        <button type="button" className="btn secondary small" onClick={() => file.current?.click()}><Icon name="upload" />{t.restoreFile}</button>
-        <input ref={file} type="file" accept=".json,.gz,application/json,application/gzip" hidden onChange={(e) => void restoreFile(e.target.files?.[0])} aria-label={t.restoreFile} />
-      </ActionRow>
-      {list && <BackupsList rows={rows} keep={status.backups_keep} onPick={(b) => void pick(b)} onClose={() => setList(false)} phone={phone} />}
-    </SettingsSub>
-  );
-}
-
 function AudioCard({ status, say, reload }: { status: SyncStatusDto; say: Say; reload: () => void }) {
   const storage = useAsync<SyncStorageDto | null>(() => api.syncStorage().catch(() => null), [status.audio_enabled, status.last_sync_at]);
   const confirm = useConfirm();
@@ -241,6 +153,7 @@ function AudioCard({ status, say, reload }: { status: SyncStatusDto; say: Say; r
   return (
     <SettingsSub title={t.audioCard}>
       <SwitchRow title={t.audio} help={status.audio_enabled ? t.audioOn : t.audioOff} checked={status.audio_enabled} onChange={(v) => void toggle(v)} />
+      <div className="srow" data-kind="note"><span className="sico" data-s="off"><Icon name="folder" /></span><div className="srow-text"><strong>{t.whereFiles}</strong><small>{t.whereFilesWeb}</small></div></div>
       {status.audio_enabled && s && <StorageRow s={s} />}
       {s && s.audio_files > 0 && (
         <ActionRow title={t.removeAudio} help={t.removeAudioHelp(bytes(s.audio_bytes))}>
@@ -251,10 +164,121 @@ function AudioCard({ status, say, reload }: { status: SyncStatusDto; say: Say; r
   );
 }
 
-/** The Sync section of Settings (design guide section 27): the Google Drive card, the Audio files card and the Backups card. Every Drive call runs on the server in the background; this only shows how it is going. */
+function PasswordRow({ icon, title, help, children }: { icon: boolean; title: string; help: string; children: React.ReactNode }) {
+  return (
+    <div className="srow" data-kind="password">
+      {icon && <span className="drive-tile" aria-hidden="true"><Icon name="lock" /></span>}
+      <div className="srow-text"><strong>{title}</strong><small>{help}</small></div>
+      <div className="pw-body">{children}</div>
+    </div>
+  );
+}
+
+/** First device on this Google account: choose the password that protects the key of everything kept in Drive. */
+function SetPassword({ onDone, onCancel, say }: { onDone: (s: SyncStatusDto) => void; onCancel: () => void; say: Say }) {
+  const p = en.sync.password;
+  const [pw, setPw] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const mismatch = again.length > 0 && pw !== again;
+  const valid = pw.length >= 8 && pw === again;
+  const submit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    try { onDone(await api.syncKeySet(pw)); say("ok", p.syncOn); } catch (e) { say("error", msg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <PasswordRow icon title={p.setTitle} help={p.setHelp}>
+      <PasswordField label={p.field} help={p.fieldHelp} value={pw} onChange={setPw} autoComplete="new-password" autoFocus />
+      <PasswordField label={p.repeat} value={again} onChange={setAgain} autoComplete="new-password" error={mismatch ? p.mismatch : null} onEnter={() => void submit()} />
+      <p className="pw-note"><span className="pw-note-icon"><Icon name="warning" /></span><span><b>{p.note}</b>{p.noteRest}</span></p>
+      <div className="srow-actions pw-actions">
+        <button type="button" className="btn small" disabled={!valid || busy} onClick={() => void submit()}>{p.set}</button>
+        <button type="button" className="btn quiet bordered small" onClick={onCancel}>{p.cancel}</button>
+      </div>
+    </PasswordRow>
+  );
+}
+
+/** Another device: type the password once. */
+function EnterPassword({ status, onDone, onStartOver }: { status: SyncStatusDto; onDone: (s: SyncStatusDto) => void; onStartOver: (s: SyncStatusDto) => void }) {
+  const p = en.sync.password;
+  const confirm = useConfirm();
+  const [pw, setPw] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const by = status.key_created_by;
+  const help = by?.device && by.at ? p.enterHelpFrom(by.device, new Date(by.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })) : p.enterHelp;
+  const submit = async () => {
+    if (!pw || busy) return;
+    setBusy(true);
+    setFailed(null);
+    try { onDone(await api.syncKeyEnter(pw)); } catch (e) { if (e instanceof ApiError && e.code === "wrong_sync_password") setWrong(true); else setFailed(msg(e)); } finally { setBusy(false); }
+  };
+  const startOver = async () => {
+    if (!(await confirm({ title: p.startConfirm, body: p.startBody, action: p.startAction }))) return;
+    try { onStartOver(await api.syncKeyReset()); } catch (e) { setFailed(msg(e)); }
+  };
+  return (
+    <PasswordRow icon title={p.enterTitle} help={help}>
+      <PasswordField label={p.field} value={pw} onChange={(v) => { setPw(v); setWrong(false); }} autoComplete="current-password" autoFocus error={wrong ? p.wrong : failed} onEnter={() => void submit()} />
+      <div className="srow-actions pw-actions">
+        <button type="button" className="btn small" disabled={!pw || busy} onClick={() => void submit()}>{p.unlock}</button>
+        <button type="button" className="btn quiet bordered small" onClick={() => void startOver()}>{p.forgot}</button>
+      </div>
+    </PasswordRow>
+  );
+}
+
+function ChangePasswordDialog({ onClose, say, reload }: { onClose: () => void; say: Say; reload: () => void }) {
+  const p = en.sync.password;
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [again, setAgain] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const mismatch = again.length > 0 && next !== again;
+  const valid = current.length > 0 && next.length >= 8 && next === again;
+  const submit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    try { await api.syncKeyChange(current, next); say("ok", p.changed); reload(); onClose(); } catch (e) { setError(e instanceof ApiError && e.code === "wrong_sync_password" ? p.wrong : msg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog title={p.changeTitle} onClose={onClose}>
+      <form className="pw-dialog" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <p>{p.changeText}</p>
+        <PasswordField label={p.current} value={current} onChange={(v) => { setCurrent(v); setError(null); }} autoComplete="current-password" autoFocus error={error} />
+        <PasswordField label={p.next} help={p.fieldHelp} value={next} onChange={setNext} autoComplete="new-password" />
+        <PasswordField label={p.repeatNext} value={again} onChange={setAgain} autoComplete="new-password" error={mismatch ? p.mismatch : null} />
+        <div className="srow-actions pw-actions">
+          <button type="button" className="btn secondary" onClick={onClose}>{p.cancel}</button>
+          <button type="submit" className="btn" disabled={!valid || busy}>{p.changeAction}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** The Backups card is one row that opens the sub-page (#/settings/backups). */
+function BackupsRow({ status }: { status: SyncStatusDto }) {
+  const backups = useAsync(() => (status.connected && status.key_step === null ? api.syncBackups().catch(() => []) : Promise.resolve([])), [status.connected, status.last_backup_at]);
+  const list = backups.data ?? [];
+  const help = status.connected && list.length > 0 ? t.backupsRowHelp(list.length, backupWhen(list[0]!.created)) : status.connected && backups.loading ? "" : t.backupsRowNone;
+  return (
+    <a className="srow" data-kind="nav" href={paths.settingsBackups()}>
+      <div className="srow-text"><strong>{t.backupsRow}</strong>{help && <small>{help}</small>}</div>
+      <span className="chev"><Chevron /></span>
+    </a>
+  );
+}
+
+/** The Sync section of Settings (design guide section 27): the Google Drive card, the Audio files card and the Backups row. Every Drive call runs on the server in the background; this only shows how it is going. */
 export function SyncSection({ admin, say }: { admin: boolean; say: Say }) {
   const s = useSync(say);
   const confirm = useConfirm();
+  const [changing, setChanging] = useState(false);
   const { status } = s;
   if (!status) {
     return (
@@ -263,13 +287,16 @@ export function SyncSection({ admin, say }: { admin: boolean; say: Say }) {
       </SettingsSection>
     );
   }
-  const line = status.connected ? statusLine(status, s.now) : null;
+  const line = status.connected && status.state !== "password" ? statusLine(status, s.now) : null;
   const doSync = async () => {
     try { s.setStatus(await api.syncNow()); s.watch(); } catch (e) { say("error", msg(e)); }
   };
   const disconnect = async () => {
     if (!(await confirm({ title: t.disconnectConfirm, body: t.disconnectBody, action: t.disconnect }))) return;
     try { s.setStatus(await api.syncDisconnect()); say("ok", t.disconnected); } catch (e) { say("error", msg(e)); }
+  };
+  const cancelSetup = async () => {
+    try { s.setStatus(await api.syncDisconnect()); } catch (e) { say("error", msg(e)); }
   };
   const toggleSync = async (v: boolean) => {
     try { s.setStatus(await api.syncSettings({ enabled: v })); say("ok", en.settings.saved); } catch (e) { say("error", msg(e)); }
@@ -278,13 +305,23 @@ export function SyncSection({ admin, say }: { admin: boolean; say: Say }) {
   let drive: ReactNode;
   if (status.flow && !s.flowEnd) {
     drive = <CodeCard status={status} secondsLeft={s.secondsLeft} onCancel={() => void s.cancel()} say={say} />;
-  } else if (s.flowEnd) {
+  } else if (s.flowEnd || s.popup === "blocked") {
+    const blocked = s.popup === "blocked";
     drive = (
       <>
         <AccountRow status={status} admin={admin} />
-        {s.flowEnd === "expired"
-          ? <StatusRow tone="warn" title={t.expiredTitle} help={t.expiredHelp}><button type="button" className="btn small" onClick={() => void s.connect()}>{t.newCode}</button></StatusRow>
-          : <StatusRow tone="warn" title={t.deniedTitle} help={t.deniedHelp}><button type="button" className="btn small" onClick={() => void s.connect()}>{t.tryAgain}</button></StatusRow>}
+        {blocked
+          ? <StatusRow tone="warn" title={t.blockedTitle} help={t.blockedHelp}><button type="button" className="btn small" onClick={() => void s.connect()}>{t.tryAgain}</button></StatusRow>
+          : s.flowEnd === "expired"
+            ? <StatusRow tone="warn" title={t.expiredTitle} help={t.expiredHelp}><button type="button" className="btn small" onClick={() => void s.connect()}>{t.newCode}</button></StatusRow>
+            : <StatusRow tone="warn" title={t.deniedTitle} help={t.deniedHelp}><button type="button" className="btn small" onClick={() => void s.connect()}>{t.tryAgain}</button></StatusRow>}
+      </>
+    );
+  } else if (s.popup === "waiting" || (!status.connected && status.oauth_pending)) {
+    drive = (
+      <>
+        <AccountRow status={status} admin={admin} />
+        <StatusRow tone="busy" title={t.waiting} help={t.waitingPopup}><button type="button" className="btn quiet bordered small" onClick={() => void s.cancel()}>{t.cancel}</button></StatusRow>
       </>
     );
   } else if (!status.connected) {
@@ -300,6 +337,15 @@ export function SyncSection({ admin, say }: { admin: boolean; say: Say }) {
         )}
       </>
     );
+  } else if (status.state === "password") {
+    drive = (
+      <>
+        <AccountRow status={status} admin={admin} />
+        {status.key_step === "set" && <SetPassword onDone={s.setStatus} onCancel={() => void cancelSetup()} say={say} />}
+        {status.key_step === "enter" && <EnterPassword status={status} onDone={s.setStatus} onStartOver={s.setStatus} />}
+        {status.key_step === null && <StatusRow tone="busy" title={t.checking} help={t.checkingHelp} />}
+      </>
+    );
   } else {
     drive = (
       <>
@@ -312,6 +358,9 @@ export function SyncSection({ admin, say }: { admin: boolean; say: Say }) {
         )}
         <SwitchRow title={t.syncDevice} help={t.syncDeviceHelp} checked={status.enabled} onChange={(v) => void toggleSync(v)} />
         <DevicesRow status={status} />
+        <ActionRow title={en.sync.password.rowTitle} help={en.sync.password.rowHelp}>
+          <button type="button" className="btn secondary small" onClick={() => setChanging(true)}>{en.sync.password.change}</button>
+        </ActionRow>
         <ActionRow title={t.disconnect} help={t.disconnectHelp}>
           <button type="button" className="btn quiet bordered danger small" onClick={() => void disconnect()}>{t.disconnect}</button>
         </ActionRow>
@@ -319,11 +368,13 @@ export function SyncSection({ admin, say }: { admin: boolean; say: Say }) {
     );
   }
   const reload = () => void s.reload();
+  const ready = status.connected && status.state !== "password" && !status.flow;
   return (
     <SettingsSection id="sync" title={en.settings.sections.sync}>
       <SettingsSub>{drive}</SettingsSub>
-      {status.connected && !status.flow && <AudioCard status={status} say={say} reload={reload} />}
-      <BackupsCard status={status} say={say} reload={reload} />
+      {ready && <AudioCard status={status} say={say} reload={reload} />}
+      <SettingsSub><BackupsRow status={status} /></SettingsSub>
+      {changing && <ChangePasswordDialog onClose={() => setChanging(false)} say={say} reload={reload} />}
     </SettingsSection>
   );
 }

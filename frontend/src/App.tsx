@@ -14,6 +14,7 @@ import { DictionaryPage } from "./pages/DictionaryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { ScoresPage } from "./pages/ScoresPage";
+import { BackupsPage } from "./pages/BackupsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SongPage } from "./pages/SongPage";
 import { api } from "./services/api";
@@ -32,7 +33,7 @@ export function sectionName(route: Route): string | null {
     case "playlists": case "playlist": return en.nav.playlists;
     case "dictionary": case "review": return en.nav.dictionary;
     case "scores": return en.nav.scores;
-    case "settings": return en.nav.settings;
+    case "settings": case "backups": return en.nav.settings;
     default: return null;
   }
 }
@@ -106,6 +107,7 @@ export function App() {
       {!(isGame && phone) && (
         <header className="topbar">
           {scoresPage && <a className="top-back" href={paths.scores()} aria-label={en.scores.back} title={en.scores.back}><Icon name="arrowBack" /></a>}
+          {phone && route.name === "backups" && <a className="top-back" href={paths.settings()} aria-label={en.sync.backupsPage.back} title={en.sync.backupsPage.back}><Icon name="arrowBack" /></a>}
           <a className="wordmark" href={paths.library()} onClick={() => setWave((n) => n + 1)} aria-label={phone && section ? en.appName : undefined}>
             <span className="bars" key={wave} data-wave={wave > 0 || undefined} aria-hidden="true"><i /><i /><i /></span>
             {phone && section ? <span className="wm-section" aria-hidden="true">{section}</span> : en.appName}
@@ -128,6 +130,7 @@ export function App() {
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "song" && <SongPage songId={route.songId} key={route.songId} />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "game" && <GamePage publicId={route.publicId} key={route.publicId} />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "settings" && <SettingsPage />}
+        {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "backups" && <BackupsPage />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "scores" && <ScoresPage song={route.song} />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "dictionary" && <DictionaryPage />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "review" && <ReviewPage />}

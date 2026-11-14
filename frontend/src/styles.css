@@ -1851,3 +1851,50 @@ button.queue-bar-face { cursor: pointer; }
 .settings-layout[data-phone] .srow .btn.small, .settings-layout[data-phone] .srow .btn.secondary.small { height: 44px; padding: 0 18px; }
 .settings-layout[data-phone] .stepper .icon-btn { width: 44px; height: 44px; }
 .tag.status-tag[data-kind="cloud"] .icon { color: var(--text-3); }
+/* sync: password steps, the Backups row and sub-page (guide section 27) */
+.scard-body + .scard-body, .scard-body + .scard { margin-top: 20px; }
+.srow[data-kind="note"] { grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; }
+.srow[data-kind="nav"] { text-decoration: none; color: var(--text); cursor: pointer; }
+.srow[data-kind="nav"] small { text-decoration: none; }
+.srow[data-kind="nav"]:hover { background: var(--surface-2); }
+.srow[data-kind="nav"] .chev { color: var(--text-3); font-size: 20px; display: grid; }
+.srow[data-kind="password"] { grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 14px; align-items: start; }
+.srow[data-kind="password"] > .drive-tile { align-self: center; }
+.pw-body { grid-column: 1 / -1; display: grid; gap: 14px; padding-left: 60px; max-width: 480px; }
+.pw-body .pwfield, .pw-dialog .pwfield { max-width: 420px; }
+.pwfield { display: grid; gap: 6px; }
+.pwfield label { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.pwbox { display: flex; align-items: center; height: 44px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); padding-left: 14px; }
+.pwbox:focus-within { border-color: var(--accent); }
+.pwfield[data-error] .pwbox { border-color: var(--wrong); }
+.pwbox input { flex: 1; min-width: 0; width: auto; height: 100%; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; padding: 0; outline: none; box-shadow: none; }
+.pw-eye { width: 44px; height: 44px; flex: none; border: 0; background: transparent; color: var(--text-3); display: grid; place-items: center; font-size: 20px; border-radius: 0 10px 10px 0; padding: 0; cursor: pointer; }
+.pwfield small { font-size: 14px; color: var(--text-3); }
+.pwfield small.pw-error { color: var(--wrong); font-weight: 600; display: flex; align-items: flex-start; gap: 6px; }
+.pwfield small.pw-error .icon { font-size: 16px; margin-top: 3px; flex: none; }
+.pw-note { margin: 0; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; background: var(--surface-2); border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.45; color: var(--text-2); max-width: 560px; }
+.pw-note-icon { color: var(--warn); font-size: 18px; display: grid; margin-top: 1px; }
+.pw-actions { justify-content: flex-start; }
+.pw-dialog { display: grid; gap: 14px; }
+.pw-dialog > p { margin: 0; color: var(--text-2); line-height: 1.5; }
+.settings-body.subpage { min-width: 0; }
+.sub-head { margin-bottom: 20px; }
+.sub-head .crumb { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; color: var(--text-2); text-decoration: none; margin-bottom: 6px; }
+.sub-head .crumb .icon { font-size: 16px; }
+.sub-head h2 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.sub-head p { margin: 8px 0 0; font-size: 14px; color: var(--text-3); }
+.sub-note { margin: 0 4px 20px; }
+.bklist { list-style: none; margin: 0; padding: 0 16px; }
+.bklist li { display: grid; grid-template-columns: 24px minmax(0, 1fr) 44px; column-gap: 12px; align-items: center; min-height: 64px; padding: 8px 0; }
+.bklist li + li { border-top: 1px solid var(--line); }
+.bklist .bk-ico { color: var(--text-3); display: grid; font-size: 24px; }
+.bklist .srow-text small { color: var(--text-3); font-size: 14px; }
+.bk-more { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--text); display: grid; place-items: center; font-size: 22px; padding: 0; cursor: pointer; }
+.bk-more[data-open] { background: var(--text); color: var(--bg); }
+.bk-empty { padding: 14px 16px; margin: 0; }
+.menu-divider { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+[data-layout="phone"] .sub-head h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+[data-layout="phone"] .pw-body { padding-left: 0; max-width: none; }
+[data-layout="phone"] .pw-body .pwfield { max-width: none; }
+[data-layout="phone"] .srow[data-kind="password"] .btn { height: 44px; }
+.srow small b.reason { font-weight: 600; color: var(--text-2); }
