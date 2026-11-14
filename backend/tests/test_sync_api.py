@@ -54,6 +54,18 @@ def poll_until_connected(api):
     raise AssertionError("never connected")
 
 
+def key_set(api, password="a long enough password"):
+    r = api.post("/api/sync/key/set", json={"password": password})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def connected_and_keyed(api):
+    connect(api)
+    poll_until_connected(api)
+    key_set(api)
+
+
 def test_unavailable_without_a_google_client(api):
     s = api.get("/api/sync/status").json()
     assert s["available"] is False and s["connected"] is False
@@ -80,7 +92,11 @@ def test_connect_flow_stores_an_encrypted_token_and_runs_a_round(drive_api):
     r = poll_until_connected(api)
     assert r == {"status": "connected", "google_email": "ye@example.test"}
     s = api.get("/api/sync/status").json()
-    assert s["connected"] and s["google_email"] == "ye@example.test" and s["enabled"] and s["backups_enabled"] and s["state"] == "never" and s["flow"] is None
+    assert s["connected"] and s["google_email"] == "ye@example.test" and s["enabled"] and s["backups_enabled"] and s["state"] == "password" and s["key_step"] == "set" and s["flow"] is None
+    api.runner.tick()
+    assert api.get("/api/sync/status").json()["key_step"] == "set" and api.fake.named("chorus-sync/v1/devices/") == []  # nothing goes up before the password is chosen
+    s = key_set(api)
+    assert s["key_step"] is None and s["state"] == "never"
     api.runner.tick()
     s = api.get("/api/sync/status").json()
     assert s["state"] == "synced" and s["last_sync_at"] and s["last_backup_at"]
@@ -122,8 +138,7 @@ def test_slow_down_makes_the_wait_longer(drive_api):
 def test_settings_sync_now_devices_and_disconnect(drive_api):
     api = drive_api
     assert api.put("/api/sync/settings", json={"enabled": True}).status_code == 409  # not connected
-    connect(api)
-    poll_until_connected(api)
+    connected_and_keyed(api)
     api.runner.tick()
     s = api.put("/api/sync/settings", json={"audio_enabled": True, "backups_keep": 3, "device_name": "Kitchen server"}).json()
     assert (s["audio_enabled"], s["backups_keep"], s["device_name"]) == (True, 3, "Kitchen server")
@@ -153,8 +168,7 @@ def gzip_state():
 
 def test_status_reports_errors(drive_api):
     api = drive_api
-    connect(api)
-    poll_until_connected(api)
+    connected_and_keyed(api)
     api.fake.offline = True
     api.runner.tick()
     s = api.get("/api/sync/status").json()
@@ -169,8 +183,7 @@ def test_status_reports_errors(drive_api):
 
 def test_backups_list_create_restore(drive_api, tmp_path):
     api = drive_api
-    connect(api)
-    poll_until_connected(api)
+    connected_and_keyed(api)
     upload(api, make_wav(tmp_path / "Band - Lied.wav"))
     api.post("/api/playlists", json={"name": "Mix"})
     made = api.post("/api/sync/backups")
@@ -187,8 +200,7 @@ def test_backups_list_create_restore(drive_api, tmp_path):
 
 def test_google_errors_become_api_errors(drive_api):
     api = drive_api
-    connect(api)
-    poll_until_connected(api)
+    connected_and_keyed(api)
     api.fake.quota_full = True
     r = api.post("/api/sync/backups")
     assert r.status_code == 502 and r.json()["error"]["code"] == "sync_quota"
@@ -215,11 +227,114 @@ def test_config_google_file_and_toml_feed_the_settings(tmp_path, monkeypatch):
 
 def test_storage_and_audio_endpoints(drive_api):
     api = drive_api
-    connect(api)
-    poll_until_connected(api)
+    connected_and_keyed(api)
     api.fake._store(None, {"name": "chorus-sync/v1/audio/a.mp3", "parents": ["appDataFolder"], "appProperties": {"kind": "audio"}}, b"x" * 2000)
     s = api.get("/api/sync/storage").json()
     assert s["audio_files"] == 1 and s["audio_bytes"] == 2000 and s["limit"] and s["usage"]
     api.put("/api/sync/settings", json={"audio_enabled": True})
     s = api.delete("/api/sync/audio").json()
     assert s["audio_files"] == 0 and api.get("/api/sync/status").json()["audio_enabled"] is False
+
+
+HOST = {"host": "localhost:8000"}
+
+
+def test_connect_mode_follows_the_address_and_the_clients(drive_api, monkeypatch):
+    api = drive_api
+    assert api.get("/api/sync/status", headers=HOST).json()["connect_mode"] == "code"  # only the device client is configured
+    monkeypatch.setattr(env, "google_web_client_id", "web-id")
+    monkeypatch.setattr(env, "google_web_client_secret", "web-secret")
+    mode = lambda host, **h: api.get("/api/sync/status", headers={"host": host, **h}).json()["connect_mode"]
+    assert mode("localhost:8000") == "popup" and mode("127.0.0.1:8765") == "popup"
+    assert mode("192.168.1.20:8000") == "code"  # Google refuses a bare IP
+    assert mode("chorus.example.org") == "code"  # ... and plain http
+    assert mode("chorus.example.org", **{"x-forwarded-proto": "https"}) == "popup"
+    assert mode("192.168.1.20:8000", **{"x-forwarded-proto": "https"}) == "code"
+    monkeypatch.setattr(env, "google_client_id", "")
+    assert mode("192.168.1.20:8000") is None and api.get("/api/sync/status", headers=HOST).json()["available"] is True
+
+
+def popup(api, deny=False):
+    """What the browser does: open the address /oauth/start returns, follow Google's redirect back to the callback."""
+    start = api.post("/api/sync/oauth/start", headers=HOST)
+    assert start.status_code == 200, start.text
+    api.fake.deny = deny
+    status, headers, _ = api.fake.handle("GET", start.json()["url"], {}, b"")
+    assert status == 302
+    from urllib.parse import urlparse
+
+    back = urlparse(headers["Location"])
+    return api.get(f"{back.path}?{back.query}", headers=HOST)
+
+
+def test_popup_sign_in_with_pkce_and_state(drive_api, monkeypatch):
+    api = drive_api
+    monkeypatch.setattr(env, "google_web_client_id", "web-id")
+    monkeypatch.setattr(env, "google_web_client_secret", "web-secret")
+    start = api.post("/api/sync/oauth/start", headers=HOST).json()["url"]
+    assert start.startswith("https://accounts.google.com/o/oauth2/v2/auth?")
+    from urllib.parse import parse_qs, urlparse
+
+    q = {k: v[0] for k, v in parse_qs(urlparse(start).query).items()}
+    assert q["client_id"] == "web-id" and q["code_challenge_method"] == "S256" and q["redirect_uri"] == "http://localhost:8000/api/sync/oauth/callback"
+    assert q["response_type"] == "code" and q["access_type"] == "offline" and q["state"]
+    assert set(q["scope"].split()) == {"https://www.googleapis.com/auth/drive.appdata", "https://www.googleapis.com/auth/drive.file", "openid", "email"}
+    assert api.get("/api/sync/status", headers=HOST).json()["oauth_pending"] is True
+    r = popup(api)
+    assert r.status_code == 200 and "chorusSync" in r.text and '"connected"' in r.text
+    s = api.get("/api/sync/status", headers=HOST).json()
+    assert s["connected"] and s["google_email"] == "ye@example.test" and s["oauth_pending"] is False and s["key_step"] == "set"
+    assert api.fake.last_auth["code_challenge"]  # Google was given the PKCE challenge
+
+
+def test_popup_refused_expired_state_and_wrong_address(drive_api, monkeypatch):
+    api = drive_api
+    assert api.post("/api/sync/oauth/start", headers=HOST).status_code == 409  # no Web client configured
+    monkeypatch.setattr(env, "google_web_client_id", "web-id")
+    assert api.post("/api/sync/oauth/start", headers={"host": "192.168.1.5:8000"}).json()["error"]["code"] == "popup_unavailable"
+    r = popup(api, deny=True)
+    assert '"denied"' in r.text and not api.get("/api/sync/status", headers=HOST).json()["connected"]
+    assert '"expired"' in api.get("/api/sync/oauth/callback?state=forged&code=x", headers=HOST).text  # an unknown state is refused
+    assert api.get("/api/sync/oauth/callback?state=forged&code=x", headers=HOST).status_code == 200
+    api.post("/api/sync/oauth/start", headers=HOST)
+    api.post("/api/sync/connect/cancel")
+    assert api.get("/api/sync/status", headers=HOST).json()["oauth_pending"] is False
+
+
+def test_password_steps_over_the_api(drive_api):
+    api = drive_api
+    connect(api)
+    poll_until_connected(api)
+    assert api.post("/api/sync/key/set", json={"password": "short"}).json()["error"]["code"] == "weak_sync_password"
+    assert api.post("/api/sync/key/enter", json={"password": "whatever"}).json()["error"]["code"] == "sync_key_missing"
+    s = key_set(api, "my sync password")
+    assert s["state"] == "never" and api.post("/api/sync/key/set", json={"password": "another password"}).json()["error"]["code"] == "sync_key_exists"
+    api.runner.tick()
+    # disconnecting forgets the key; connecting again asks for the password (this Drive has one now)
+    assert api.post("/api/sync/disconnect").json()["state"] == "disconnected"
+    connect(api)
+    poll_until_connected(api)
+    s = api.get("/api/sync/status").json()
+    assert s["state"] == "password" and s["key_step"] == "enter"
+    r = api.post("/api/sync/key/enter", json={"password": "wrong password"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "wrong_sync_password"
+    s = api.post("/api/sync/key/enter", json={"password": "my sync password"}).json()
+    assert s["key_step"] is None and s["state"] in ("never", "synced", "syncing")
+    # forgotten: start over deletes the cloud copy and asks for a new password
+    s = api.post("/api/sync/key/reset").json()
+    assert s["key_step"] == "set" and api.fake.named("chorus-sync/v1/") == []
+    assert key_set(api, "the new password")["key_step"] is None
+
+
+def test_backups_download_delete_and_audio_cellular(drive_api, tmp_path):
+    api = drive_api
+    connected_and_keyed(api)
+    made = api.post("/api/sync/backups").json()
+    assert made["name"].endswith(".enc") and made["kind"] == "manual"
+    dl = api.get(f"/api/sync/backups/{made['id']}/download")
+    assert dl.status_code == 200 and "attachment" in dl.headers["content-disposition"] and dl.json()["format"] == "chorus-backup"
+    assert api.fake.files[made["id"]]["content"][:4] == b"CHSY"  # what is in Drive is encrypted; the download is not
+    assert api.put("/api/sync/settings", json={"audio_cellular": True}).json()["audio_cellular"] is True
+    assert api.delete(f"/api/sync/backups/{made['id']}").json() == []
+    assert api.delete("/api/sync/backups/nope").status_code == 404
+    assert api.get(f"/api/sync/backups/{made['id']}/download").status_code in (404, 502)

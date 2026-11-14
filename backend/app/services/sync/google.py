@@ -3,14 +3,17 @@
 Scopes: drive.appdata (a hidden app folder, a non-sensitive scope), openid and email (to show which account is connected).
 """
 import base64
+import hashlib
 import json
+import secrets
+from urllib.parse import urlencode
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 import httpx
 
-SCOPES = "https://www.googleapis.com/auth/drive.appdata openid email"
+SCOPES = "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file openid email"  # appdata: state and backups (hidden, encrypted); file: the visible "Chorus" folder of music files
 FOLDER = "appDataFolder"
 JSON_MIME = "application/json"
 GZIP_MIME = "application/gzip"
@@ -120,6 +123,26 @@ class OAuth:
         if error in ("expired_token", "invalid_grant"):
             raise FlowExpired
         raise DriveError(f"Google refused the sign-in ({error or r.status_code}).")
+
+    # ----- the popup (authorization code with PKCE; a "Web application" client)
+    @staticmethod
+    def new_pkce() -> tuple[str, str]:
+        verifier = secrets.token_urlsafe(64)
+        return verifier, base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+
+    def auth_url(self, auth_base: str, redirect_uri: str, state: str, challenge: str) -> str:
+        q = {
+            "client_id": self.client_id, "redirect_uri": redirect_uri, "response_type": "code", "scope": SCOPES, "access_type": "offline", "prompt": "consent",
+            "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
+        }
+        return f"{auth_base.rstrip('/')}/o/oauth2/v2/auth?{urlencode(q)}"
+
+    def exchange(self, code: str, redirect_uri: str, verifier: str) -> Tokens:
+        r = self._post("/token", {"code": code, "redirect_uri": redirect_uri, "grant_type": "authorization_code", "code_verifier": verifier})
+        b = r.json() if r.content else {}
+        if r.status_code != 200:
+            raise DriveError(f"Google refused the sign-in ({b.get('error') or r.status_code}).")
+        return Tokens(b["access_token"], int(b.get("expires_in", 3600)), b.get("refresh_token"), email_of(b.get("id_token")))
 
     def refresh(self, refresh_token: str) -> Tokens:
         r = self._post("/token", {"refresh_token": refresh_token, "grant_type": "refresh_token"})

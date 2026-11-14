@@ -1,4 +1,5 @@
 """A sync round and backups against Google Drive for one Chorus account (the plan's §3 and §7). The scheduling around it is in runner.py."""
+import base64
 import gzip
 import hashlib
 import json
@@ -15,7 +16,7 @@ from app.core.errors import AppError
 from app.db.models import SyncState, User
 from app.db.models.types import utcnow
 from app.services.sync import backup as backup_service
-from app.services.sync import secrets
+from app.services.sync import crypto, secrets
 from app.services.sync.apply import apply_state
 from app.services.sync.export import build_state
 from app.services.sync.google import SCOPES, AuthError, Drive, GoogleError, OAuth, Tokens  # noqa: F401
@@ -31,8 +32,99 @@ BACKUP_EVERY = timedelta(days=1)
 UNREACHABLE_AFTER = timedelta(minutes=1)  # Google answering with errors is only reported once it has gone on this long
 
 
+KEY_QUERY = "appProperties has { key='kind' and value='key' }"
+
+
 def device_file(device: str) -> str:
-    return f"{ROOT}devices/{device}.json.gz"
+    return f"{ROOT}devices/{device}.enc"
+
+
+class NeedsPassword(Exception):
+    """There is no data key on this server yet (it has to be chosen or typed in first)."""
+
+
+# ---------- the data key (crypto.py) ----------
+def data_key(st: SyncState) -> bytes:
+    token = secrets.decrypt(st.data_key_enc or "") if st.data_key_enc else None
+    if not token or not st.key_id or st.key_state != "ready":
+        raise NeedsPassword
+    return base64.b64decode(token)
+
+
+def _store_key(st: SyncState, key: bytes, key_id: str) -> None:
+    st.data_key_enc, st.key_id, st.key_state = secrets.encrypt(base64.b64encode(key).decode()), key_id, "ready"
+
+
+def _forget_key(st: SyncState, state: str) -> None:
+    st.data_key_enc, st.key_id, st.key_state = None, None, state
+
+
+def check_key(session: Session, user: User, drive: Drive) -> str:
+    """Where the cloud copy's key stands for this server: ready, set (no key file in Drive yet: the person chooses a password) or enter (there is one
+    and this server does not have its key: the person types the password). Looks at the key file's id only, nothing is downloaded."""
+    st = ensure_state(session, user)
+    files = drive.list(KEY_QUERY)
+    if not files:
+        _forget_key(st, "set")
+    else:
+        found = (files[0].get("appProperties") or {}).get("keyId")
+        if not (st.data_key_enc and st.key_id and st.key_id == found):
+            _forget_key(st, "enter")
+        elif st.key_state != "ready":
+            st.key_state = "ready"
+    session.commit()
+    return st.key_state
+
+
+def set_password(session: Session, user: User, drive: Drive, password: str) -> None:
+    st = ensure_state(session, user)
+    if st.key_state not in ("set", "check") or drive.list(KEY_QUERY):
+        raise AppError("sync_key_exists", "This Google account already has a sync password.", 409)
+    if len(password) < crypto.MIN_PASSWORD:
+        raise AppError("weak_sync_password", f"Use at least {crypto.MIN_PASSWORD} characters for the sync password.", 422)
+    doc, key = crypto.new_key(password)
+    drive.create(crypto.KEY_FILE, json.dumps(doc).encode(), {"kind": "key", "keyId": doc["keyId"]}, mime="application/json")
+    _store_key(st, key, doc["keyId"])
+    session.commit()
+
+
+def enter_password(session: Session, user: User, drive: Drive, password: str) -> None:
+    st = ensure_state(session, user)
+    files = drive.list(KEY_QUERY)
+    if not files:
+        _forget_key(st, "set")
+        session.commit()
+        raise AppError("sync_key_missing", "There is no sync password in this Google account any more. Choose one.", 409)
+    try:
+        doc = crypto.parse_key_file(drive.get_media(files[0]["id"]))
+        key = crypto.unwrap(doc, password)
+    except crypto.WrongPassword:
+        raise AppError("wrong_sync_password", "That is not the sync password.", 422)
+    except crypto.BadFile as e:
+        raise AppError("sync_key_unreadable", str(e), 422)
+    _store_key(st, key, doc["keyId"])
+    session.commit()
+
+
+def start_over(session: Session, user: User, drive: Drive) -> None:
+    """The password was forgotten: the cloud copy (states, backups and the key file) is deleted, and this server uploads its own again under a new password.
+    Nothing local is touched; other devices are asked for the new password."""
+    st = ensure_state(session, user)
+    for f in drive.list(f"name contains '{ROOT}'"):
+        if (f.get("appProperties") or {}).get("kind") != "audio":
+            drive.delete(f["id"])
+    _forget_key(st, "set")
+    st.last_pull = st.last_push_hash = st.last_backup_hash = None
+    st.last_backup_at = None
+    session.commit()
+
+
+def _seal(st: SyncState, plain: bytes) -> bytes:
+    return crypto.encrypt(data_key(st), st.key_id, gzip.compress(plain, mtime=0))  # type: ignore[arg-type]
+
+
+def _open(st: SyncState, blob: bytes) -> bytes:
+    return gzip.decompress(crypto.decrypt(data_key(st), st.key_id, blob))  # type: ignore[arg-type]
 
 
 # ---------- the state row ----------
@@ -53,7 +145,10 @@ def connected(st: SyncState | None) -> bool:
     return st is not None and bool(st.refresh_token_enc)
 
 
-def oauth_client(http=None) -> OAuth:
+def oauth_client(http=None, web: bool = False) -> OAuth:
+    """`web`: the "Web application" client (the popup); otherwise the "TVs and Limited Input devices" one (the code)."""
+    if web:
+        return OAuth(env.google_oauth_base, env.google_web_client_id, env.google_web_client_secret, http)
     return OAuth(env.google_oauth_base, env.google_client_id, env.google_client_secret, http)
 
 
@@ -108,6 +203,7 @@ def error_of(st: SyncState | None, now: datetime | None = None) -> dict | None:
 class RoundResult:
     pulled: int = 0
     pushed: bool = False
+    needs_password: str | None = None  # "set" | "enter": nothing was done, the person has to choose / type the sync password
     newer_schema: list[str] = field(default_factory=list)  # names of devices whose files this version cannot read
     lyrics_filled: int = 0
 
@@ -122,6 +218,9 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
     """Pull the other devices' files that changed, merge them in, push this device's own state if it changed. Commits."""
     st = ensure_state(session, user)
     out = RoundResult()
+    if check_key(session, user, drive) != "ready":
+        out.needs_password = st.key_state
+        return out
     local = build_state(session, user, st.device_name, {"googleEmail": st.google_email})
     pulled_marks = json.loads(st.last_pull or "{}")
     files = drive.list(DEVICE_QUERY)
@@ -141,9 +240,9 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
         if pulled_marks.get(did) == f["modifiedTime"]:
             continue
         try:
-            doc = json.loads(gzip.decompress(drive.get_media(f["id"])))
-        except (OSError, EOFError, ValueError):
-            continue  # a file that is not a state (half uploaded, damaged): left for the next round
+            doc = json.loads(_open(st, drive.get_media(f["id"])))
+        except (OSError, EOFError, ValueError, crypto.BadFile, crypto.OtherKey):
+            continue  # a file that is not a state of ours (half uploaded, damaged, written under a key from before a "start over"): left alone
         if not is_state(doc):
             continue
         remotes.append(doc)
@@ -166,7 +265,7 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
     h = state_hash(new)
     if own is None or h != st.last_push_hash:
         props = {"kind": "device", "deviceId": new["deviceId"], "deviceName": st.device_name.encode()[:100].decode(errors="ignore"), "schema": str(SCHEMA), "platform": "server"}
-        data = gzip.compress(json.dumps(new, separators=(",", ":"), ensure_ascii=False).encode())
+        data = _seal(st, json.dumps(new, separators=(",", ":"), ensure_ascii=False).encode())
         if own is None:
             drive.create(device_file(new["deviceId"]), data, props)
         else:
@@ -207,9 +306,9 @@ def create_backup(session: Session, user: User, drive: Drive, auto: bool, now: d
     st = ensure_state(session, user)
     doc = backup_service.export_backup(session, user, now)
     name_part = re.sub(r"[^A-Za-z0-9._-]+", "-", st.device_name).strip("-") or "device"
-    name = f"{ROOT}backups/chorus-backup-{now.strftime('%Y%m%dT%H%M%SZ')}-{name_part}.json.gz"
+    name = f"{ROOT}backups/chorus-backup-{now.strftime('%Y%m%dT%H%M%SZ')}-{name_part}.enc"
     props = {"kind": "backup", "created": doc["createdAt"], "deviceName": st.device_name.encode()[:100].decode(errors="ignore"), "auto": "1" if auto else "0", "reason": reason or ("auto" if auto else "manual")}
-    f = drive.create(name, gzip.compress(json.dumps(doc, ensure_ascii=False).encode()), props)
+    f = drive.create(name, _seal(st, json.dumps(doc, ensure_ascii=False).encode()), props)
     st.last_backup_at, st.last_backup_hash = now, _backup_hash(doc)
     session.commit()
     if auto:  # only automatic backups are pruned: the ones the person made by hand stay
@@ -221,15 +320,30 @@ def create_backup(session: Session, user: User, drive: Drive, auto: bool, now: d
 
 def _backup_row(f: dict) -> dict:
     p = f.get("appProperties") or {}
-    return {"id": f["id"], "created": p.get("created", f.get("modifiedTime")), "device": p.get("deviceName", ""), "size": int(f.get("size") or 0), "auto": p.get("auto") == "1", "kind": p.get("reason") or ("auto" if p.get("auto") == "1" else "manual")}
+    return {"id": f["id"], "name": f.get("name", ""), "created": p.get("created", f.get("modifiedTime")), "device": p.get("deviceName", ""), "size": int(f.get("size") or 0), "auto": p.get("auto") == "1", "kind": p.get("reason") or ("auto" if p.get("auto") == "1" else "manual")}
 
 
 def list_backups(drive: Drive) -> list[dict]:
     return sorted((_backup_row(f) for f in drive.list(BACKUP_QUERY)), key=lambda b: b["created"], reverse=True)
 
 
+def backup_bytes(session: Session, user: User, drive: Drive, file_id: str) -> bytes:
+    """The plain JSON of a backup in Drive (decrypted)."""
+    st = ensure_state(session, user)
+    try:
+        return _open(st, drive.get_media(file_id))
+    except (OSError, EOFError, crypto.BadFile, crypto.OtherKey) as e:
+        raise AppError("backup_unreadable", "That backup cannot be read with this sync password.", 422) from e
+
+
+def delete_backup(drive: Drive, file_id: str) -> None:
+    if not any(b["id"] == file_id for b in drive.list(BACKUP_QUERY)):
+        raise AppError("backup_not_found", "That backup is not in your Drive.", 404)
+    drive.delete(file_id)
+
+
 def restore_from_drive(session: Session, user: User, drive: Drive, file_id: str) -> dict:
-    raw = drive.get_media(file_id)
+    raw = backup_bytes(session, user, drive, file_id)
     backup_service.read_backup(raw)  # refuse a file that cannot be restored before anything is done
     create_backup(session, user, drive, auto=False, reason="restore")  # what is here now, in Drive, before it is replaced
     out = backup_service.restore_backup(session, user, backup_service.read_backup(raw))
@@ -242,7 +356,7 @@ def restore_from_drive(session: Session, user: User, drive: Drive, file_id: str)
 def auto_backup_due(session: Session, user: User, now: datetime | None = None) -> bool:
     """Daily, and only when something changed since the last backup."""
     st = get_state(session, user)
-    if st is None or not st.backups_enabled:
+    if st is None or not st.backups_enabled or st.key_state != "ready":
         return False
     now = now or utcnow()
     if st.last_backup_at is not None and now - st.last_backup_at < BACKUP_EVERY:

@@ -82,3 +82,57 @@ def test_ties_break_by_device_id_and_epoch_is_older_than_everything():
     assert hlc.EPOCH < hlc.format_stamp(0, 0, "a") or hlc.EPOCH <= hlc.format_stamp(0, 0, "")
     with pytest.raises(ValueError):
         hlc.parse_stamp("2026-11-14")
+
+
+# ---------- encryption (shared/sync-crypto-vectors.json) ----------
+import gzip as _gzip
+import unicodedata
+
+from app.services.sync import crypto
+
+CRYPTO = json.loads((Path(__file__).resolve().parents[2] / "shared" / "sync-crypto-vectors.json").read_text())
+
+
+def test_key_file_vector_is_reproduced_and_opens_with_the_password():
+    v = CRYPTO["keyFile"]
+    doc, key = crypto.new_key(v["password"], data_key=bytes.fromhex(v["dataKeyHex"]), key_id=v["keyId"], salt=bytes.fromhex(v["saltHex"]), nonce=bytes.fromhex(v["nonceHex"]), n=v["n"])
+    assert doc == v["expected"] and key.hex() == v["dataKeyHex"]
+    assert crypto.unwrap(v["expected"], v["password"]).hex() == v["dataKeyHex"]
+    with pytest.raises(crypto.WrongPassword):
+        crypto.unwrap(v["expected"], v["password"] + "x")
+
+
+def test_passwords_are_normalised_so_the_same_text_always_opens():
+    v = CRYPTO["passwordNfc"]
+    assert unicodedata.normalize("NFC", v["decomposed"]) == v["password"] and v["decomposed"] != v["password"]
+    assert crypto.unwrap(v["expected"], v["decomposed"]) == crypto.unwrap(v["expected"], v["password"])
+
+
+def test_file_vector_is_reproduced_and_decrypts_back():
+    v = CRYPTO["file"]
+    key = bytes.fromhex(v["dataKeyHex"])
+    blob = crypto.encrypt(key, v["keyId"], bytes.fromhex(v["plainHex"]), nonce=bytes.fromhex(v["nonceHex"]))
+    assert blob.hex() == v["expectedHex"] and blob[:4] == b"CHSY" and blob[4] == 1 and blob[5:13].hex() == v["keyId"]
+    assert crypto.decrypt(key, v["keyId"], blob).hex() == v["plainHex"]
+    assert json.loads(_gzip.decompress(crypto.decrypt(key, v["keyId"], blob))) == {"hello": "wor\u00f6ld"}
+
+
+def test_encrypted_files_refuse_tampering_other_keys_and_junk():
+    key, kid = bytes(range(32)), "0011223344556677"
+    blob = crypto.encrypt(key, kid, b"hello")
+    assert crypto.decrypt(key, kid, blob) == b"hello" and blob != crypto.encrypt(key, kid, b"hello")  # a new nonce every time
+    with pytest.raises(crypto.OtherKey) as e:
+        crypto.decrypt(key, "ffffffffffffffff", blob)
+    assert e.value.key_id == kid
+    tampered = blob[:-1] + bytes([blob[-1] ^ 1])
+    with pytest.raises(crypto.BadFile):
+        crypto.decrypt(key, kid, tampered)
+    header_changed = blob[:4] + bytes([1]) + bytes.fromhex("0011223344556678") + blob[13:]
+    with pytest.raises(crypto.OtherKey):
+        crypto.decrypt(key, kid, header_changed)
+    for junk in (b"", b"CHSY", b"x" * 80):
+        with pytest.raises(crypto.BadFile):
+            crypto.key_id_of(junk)
+    newer = blob[:4] + bytes([2]) + blob[5:]
+    with pytest.raises(crypto.BadFile):
+        crypto.key_id_of(newer)

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     path_access: str = "local"  # who may browse folders and import by path: "local" = this machine and the administrator; "open" = anyone who can use the app
     google_client_id: str = ""  # cloud sync: an OAuth client of type "TVs and Limited Input devices" (GOOGLE_CLIENT_ID; config.toml; ~/.chorus-google.toml). Empty = sync is unavailable
     google_client_secret: str = ""  # (device-flow secrets are not confidential, by Google's own description)
+    google_web_client_id: str = ""  # a "Web application" OAuth client: sign-in in a popup when Chorus is opened at localhost or an https address (GOOGLE_WEB_CLIENT_ID)
+    google_web_client_secret: str = ""
+    google_auth_base: str = "https://accounts.google.com"  # where the popup goes (overridable for tests)
     google_oauth_base: str = "https://oauth2.googleapis.com"  # overridable for tests
     google_drive_base: str = "https://www.googleapis.com"  # overridable for tests
     sync_runner: bool = True  # the background sync thread (only started when a Google client is configured)
@@ -34,6 +37,9 @@ def _google_file_fallback(s: Settings) -> Settings:
         data = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         data = {}
+    if not s.google_web_client_id:
+        s.google_web_client_id = str(data.get("web_client_id") or data.get("google_web_client_id") or "")
+        s.google_web_client_secret = s.google_web_client_secret or str(data.get("web_client_secret") or data.get("google_web_client_secret") or "")
     if not s.google_client_id:
         s.google_client_id = str(data.get("client_id") or data.get("google_client_id") or "")
         s.google_client_secret = s.google_client_secret or str(data.get("client_secret") or data.get("google_client_secret") or "")

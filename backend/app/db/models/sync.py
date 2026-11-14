@@ -38,5 +38,9 @@ class SyncState(Base):
     last_push_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     last_sync_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     last_error: Mapped[str | None] = mapped_column(Text, default=None)  # JSON {kind, message, since}
+    audio_cellular: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # may audio use mobile data (a phone's setting; kept here for completeness)
+    data_key_enc: Mapped[str | None] = mapped_column(Text, default=None)  # the unwrapped data key, encrypted like the refresh token
+    key_id: Mapped[str | None] = mapped_column(String(16), default=None)
+    key_state: Mapped[str] = mapped_column(String(8), default="check", server_default="check")  # check | set | enter | ready
     last_backup_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     last_backup_hash: Mapped[str | None] = mapped_column(String(64), default=None)

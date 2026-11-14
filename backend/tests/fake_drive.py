@@ -8,6 +8,7 @@ Knobs: `approve_after` (token polls that say "pending" before the person's appro
 (uploads answer storageQuotaExceeded), `revoke_refresh_tokens()` (the person removed the app's access).
 """
 import base64
+import hashlib
 import json
 import re
 import threading
@@ -29,6 +30,8 @@ class FakeGoogle:
         self.fail_next: list[tuple[int, str]] = []
         self.quota = {"limit": "16106127360", "usage": "1048576"}
         self.codes: dict[str, dict] = {}
+        self.auth_codes: dict[str, dict] = {}
+        self.last_auth: dict = {}
         self.refresh_tokens: set[str] = set()
         self.access_tokens: set[str] = set()
         self.revoked: list[str] = []
@@ -63,7 +66,7 @@ class FakeGoogle:
         with self._lock:
             u = urlparse(url)
             self.requests.append(f"{method} {u.path}")
-            if u.path.startswith("/device") or u.path in ("/token", "/revoke"):
+            if u.path.startswith("/device") or u.path in ("/token", "/revoke") or u.path == "/o/oauth2/v2/auth":
                 return self._oauth(method, u, body)
             return self._drive(method, u, {k.lower(): v for k, v in headers.items()}, body)
 
@@ -86,6 +89,24 @@ class FakeGoogle:
     # ----- OAuth
     def _oauth(self, method, u, body):
         form = {k: v[0] for k, v in parse_qs(body.decode()).items()}
+        if u.path == "/o/oauth2/v2/auth":  # the popup: the person is signed in and says yes (or no) at once, and Google sends them back
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            back = q["redirect_uri"] + ("&" if "?" in q["redirect_uri"] else "?")
+            if self.deny:
+                return 302, {"Location": f"{back}error=access_denied&state={q['state']}"}, b""
+            code = self._next("code")
+            self.auth_codes[code] = {"challenge": q["code_challenge"], "redirect_uri": q["redirect_uri"], "scope": q["scope"]}
+            self.last_auth = q
+            return 302, {"Location": f"{back}code={code}&state={q['state']}"}, b""
+        if form.get("grant_type") == "authorization_code":
+            c = self.auth_codes.pop(form.get("code", ""), None)
+            verifier = form.get("code_verifier", "")
+            challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+            if c is None or c["challenge"] != challenge or c["redirect_uri"] != form.get("redirect_uri"):
+                return self._err(400, error="invalid_grant")
+            refresh = self._next("refresh")
+            self.refresh_tokens.add(refresh)
+            return self._json({"access_token": self._access(), "expires_in": 3600, "refresh_token": refresh, "id_token": _id_token(self.email), "scope": c["scope"]})
         if u.path == "/device/code":
             code = self._next("dev")
             self.codes[code] = {"polls": 0, "user_code": f"ABCD-{self._n:04d}"}

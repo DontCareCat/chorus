@@ -59,7 +59,7 @@ def update_config(path: Path, **changes: object) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-GOOGLE_KEYS = {"google_client_id": "GOOGLE_CLIENT_ID", "google_client_secret": "GOOGLE_CLIENT_SECRET", "google_oauth_base": "GOOGLE_OAUTH_BASE", "google_drive_base": "GOOGLE_DRIVE_BASE"}
+GOOGLE_KEYS = {"google_client_id": "GOOGLE_CLIENT_ID", "google_client_secret": "GOOGLE_CLIENT_SECRET", "google_web_client_id": "GOOGLE_WEB_CLIENT_ID", "google_web_client_secret": "GOOGLE_WEB_CLIENT_SECRET", "google_auth_base": "GOOGLE_AUTH_BASE", "google_oauth_base": "GOOGLE_OAUTH_BASE", "google_drive_base": "GOOGLE_DRIVE_BASE"}
 
 
 def apply_google(config_path: Path | None, env: "MutableMapping[str, str]") -> None:

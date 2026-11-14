@@ -27,7 +27,7 @@ def mount_frontend(app: FastAPI, dist_dir: str) -> bool:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     runner = None
-    if env.google_client_id and env.sync_runner:  # cloud sync is only there when a Google client is configured
+    if (env.google_client_id or env.google_web_client_id) and env.sync_runner:  # cloud sync is only there when a Google client is configured
         from app.api.deps import get_sync_runner
 
         runner = get_sync_runner()

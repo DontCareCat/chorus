@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings as env
 from app.db.models import DictionaryEntry, Game, Lyrics, Playlist, PlaylistSong, Song, SongSource, SyncState
 from app.db.models.types import utcnow
-from app.services.sync import cloud, google, secrets
+from app.services.sync import cloud, crypto, google, secrets
 from app.services.sync.runner import SyncRunner
 from app.services.sync.track import change_listeners
 from tests.fake_drive import FakeGoogle
@@ -34,6 +34,11 @@ def link(fake: FakeGoogle, d: Device, name: str) -> SyncState:
     fake.refresh_tokens.add(refresh)
     st = cloud.ensure_state(d.session, d.user)
     st.refresh_token_enc, st.google_email, st.enabled, st.device_name, st.backups_enabled = secrets.encrypt(refresh), fake.email, True, name, True
+    if not getattr(fake, "keyset", None):  # the first device made the sync password; the others were given the same key (as if they had typed it)
+        doc, key = crypto.new_key("a sync password", n=1024)
+        fake._store(None, {"name": crypto.KEY_FILE, "parents": ["appDataFolder"], "appProperties": {"kind": "key", "keyId": doc["keyId"]}}, json.dumps(doc).encode())
+        fake.keyset = (key, doc["keyId"])
+    cloud._store_key(st, *fake.keyset)
     d.session.commit()
     return st
 
@@ -199,7 +204,7 @@ def test_backup_create_list_prune_and_restore(world):
     rows = cloud.list_backups(d)
     assert len(rows) == 3 and [r["auto"] for r in rows] == [True, True, False]  # 2 automatic kept, the manual one stays
     assert manual["id"] in {r["id"] for r in rows} and rows[0]["device"] == "A" and rows[0]["size"] > 0
-    assert fake.named("chorus-sync/v1/backups/chorus-backup-")[0]["name"].endswith("-A.json.gz")
+    assert fake.named("chorus-sync/v1/backups/chorus-backup-")[0]["name"].endswith("-A.enc")
 
     out = cloud.restore_from_drive(b.session, b.user, drive_of(fake, b), manual["id"])
     assert out["songs"] == 1 and out["words"] == 1 and out["saved_as"]
@@ -219,10 +224,11 @@ def test_storage_and_remove_audio(world):
     d.create("chorus-sync/v1/audio/abc.mp3", b"x" * 100, {"kind": "audio", "sha256": "abc"})
     d.create("chorus-sync/v1/audio/def.mp3", b"y" * 50, {"kind": "audio", "sha256": "def"})
     d.create("chorus-sync/v1/devices/z.json.gz", b"z" * 10, {"kind": "device", "deviceId": "z"})
+    key_size = len(fake.named("chorus-sync/v1/key.json")[0]["content"])
     s = cloud.storage(d)
-    assert (s["audio_files"], s["audio_bytes"], s["chorus"], s["usage"]) == (2, 150, 160, 1048576)
+    assert (s["audio_files"], s["audio_bytes"], s["chorus"], s["usage"]) == (2, 150, 160 + key_size, 1048576)
     s = cloud.remove_audio(a.session, a.user, d)
-    assert (s["audio_files"], s["chorus"]) == (0, 10) and not cloud.get_state(a.session, a.user).audio_enabled
+    assert (s["audio_files"], s["chorus"]) == (0, 10 + key_size) and not cloud.get_state(a.session, a.user).audio_enabled
 
 
 def test_auto_backup_is_daily_and_only_when_something_changed(world):
@@ -392,3 +398,105 @@ def test_the_refresh_token_is_encrypted_in_the_database(world, tmp_path):
     st = link(fake, a, "A")
     assert "refresh-A" not in st.refresh_token_enc and secrets.decrypt(st.refresh_token_enc) == "refresh-A"
     assert (tmp_path / "data" / "sync.key").is_file() and oct((tmp_path / "data" / "sync.key").stat().st_mode)[-3:] == "600"
+
+
+# ---------- the data key and the encrypted files ----------
+def test_cloud_files_are_encrypted_and_only_the_key_opens_them(world):
+    fake, a, _ = world
+    link(fake, a, "A")
+    s = a.song()
+    s.title = "Secret title"
+    a.session.commit()
+    rnd(fake, a)
+    cloud.create_backup(a.session, a.user, drive_of(fake, a), auto=False)
+    for f in fake.named("chorus-sync/v1/devices/") + fake.named("chorus-sync/v1/backups/"):
+        blob = f["content"]
+        assert blob[:4] == b"CHSY" and b"Secret title" not in blob and b"records" not in blob and f["name"].endswith(".enc")
+        assert crypto.key_id_of(blob) == fake.keyset[1]
+    plain = gzip.decompress(crypto.decrypt(*fake.keyset, fake.named("chorus-sync/v1/devices/")[0]["content"]))
+    assert b"Secret title" in plain
+    key_file = fake.named("chorus-sync/v1/key.json")[0]
+    assert b"Secret title" not in key_file["content"] and json.loads(key_file["content"])["format"] == "chorus-key"
+
+
+def test_a_second_device_types_the_password_and_wrong_ones_are_refused(world):
+    fake, a, b = world
+    sa = link(fake, a, "A")
+    rnd(fake, a)
+    sb = cloud.ensure_state(b.session, b.user)  # b is connected but has no key
+    sb.refresh_token_enc, sb.google_email, sb.device_name = secrets.encrypt("refresh-b"), fake.email, "B"
+    fake.refresh_tokens.add("refresh-b")
+    b.session.commit()
+    from app.core.errors import AppError
+
+    assert cloud.check_key(b.session, b.user, drive_of(fake, b)) == "enter"
+    assert rnd(fake, b).needs_password == "enter"  # nothing is done until the password is typed
+    with pytest.raises(AppError) as e:
+        cloud.enter_password(b.session, b.user, drive_of(fake, b), "not the password")
+    assert e.value.code == "wrong_sync_password" and cloud.get_state(b.session, b.user).key_state == "enter"
+    cloud.enter_password(b.session, b.user, drive_of(fake, b), "a sync password")
+    assert cloud.get_state(b.session, b.user).key_state == "ready" and "a sync password" not in (cloud.get_state(b.session, b.user).data_key_enc or "")
+    assert rnd(fake, b).pulled == 1
+
+
+def test_the_first_device_chooses_a_password_and_it_must_be_long_enough(world):
+    fake, a, _ = world
+    st = cloud.ensure_state(a.session, a.user)
+    st.refresh_token_enc, st.device_name = secrets.encrypt("refresh-a"), "A"
+    fake.refresh_tokens.add("refresh-a")
+    a.session.commit()
+    from app.core.errors import AppError
+
+    assert cloud.check_key(a.session, a.user, drive_of(fake, a)) == "set"
+    assert rnd(fake, a).needs_password == "set"
+    with pytest.raises(AppError) as e:
+        cloud.set_password(a.session, a.user, drive_of(fake, a), "short")
+    assert e.value.code == "weak_sync_password"
+    cloud.set_password(a.session, a.user, drive_of(fake, a), "a long enough password")
+    assert cloud.check_key(a.session, a.user, drive_of(fake, a)) == "ready" and rnd(fake, a).pushed
+    with pytest.raises(AppError):  # a second "first device" is refused: the account has a password now
+        cloud.set_password(a.session, a.user, drive_of(fake, a), "another long password")
+
+
+def test_start_over_deletes_the_cloud_copy_and_the_other_device_is_asked_again(world):
+    fake, a, b = world
+    link(fake, a, "A"), link(fake, b, "B")
+    a.song()
+    rnd(fake, a), rnd(fake, b)
+    cloud.create_backup(a.session, a.user, drive_of(fake, a), auto=False)
+    assert len(fake.named("chorus-sync/v1/")) >= 4
+    cloud.start_over(a.session, a.user, drive_of(fake, a))
+    assert fake.named("chorus-sync/v1/") == [] and cloud.get_state(a.session, a.user).key_state == "set"
+    assert cloud.get_state(a.session, a.user).last_push_hash is None and a.session.scalars(select(Song)).all()  # local data untouched
+    cloud.set_password(a.session, a.user, drive_of(fake, a), "a brand new password")
+    assert rnd(fake, a).pushed and len(fake.named("chorus-sync/v1/devices/")) == 1
+    assert rnd(fake, b).needs_password == "enter"  # b's key does not fit the new key file
+    cloud.enter_password(b.session, b.user, drive_of(fake, b), "a brand new password")
+    assert rnd(fake, b).pushed and by_hash(b, HASH_A) is not None
+
+
+def test_files_written_under_an_old_key_are_ignored(world):
+    fake, a, b = world
+    link(fake, a, "A")
+    rnd(fake, a)
+    # a stale file from a device that was never told about the start-over
+    other = crypto.encrypt(b"k" * 32, "ffffffffffffffff", gzip.compress(b"{}"))
+    fake._store(None, {"name": "chorus-sync/v1/devices/old.enc", "parents": ["appDataFolder"], "appProperties": {"kind": "device", "deviceId": "old", "schema": "1"}}, other)
+    assert rnd(fake, a).pulled == 0
+
+
+def test_backup_download_and_delete_use_the_key(world):
+    fake, a, _ = world
+    link(fake, a, "A")
+    a.song()
+    d = drive_of(fake, a)
+    row = cloud.create_backup(a.session, a.user, d, auto=False)
+    doc = json.loads(cloud.backup_bytes(a.session, a.user, d, row["id"]))
+    assert doc["format"] == "chorus-backup" and len(doc["tables"]["songs"]) == 1
+    from app.core.errors import AppError
+
+    cloud.delete_backup(d, row["id"])
+    assert cloud.list_backups(d) == []
+    with pytest.raises(AppError) as e:
+        cloud.delete_backup(d, "nope")
+    assert e.value.code == "backup_not_found"

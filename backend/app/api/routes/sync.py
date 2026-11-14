@@ -1,7 +1,12 @@
+import html
+import ipaddress
+import json
 import time
+from secrets import token_urlsafe
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -11,12 +16,14 @@ from app.core.errors import AppError
 from app.db.database import get_session
 from app.db.models import SyncState, User
 from app.services.sync import cloud, secrets
-from app.services.sync.google import AuthError, DeviceCode, FlowDenied, FlowExpired, FlowPending, FlowSlowDown, GoogleError
+from app.services.sync.google import AuthError, DeviceCode, FlowDenied, FlowExpired, FlowPending, FlowSlowDown, GoogleError, OAuth
 from app.services.sync.runner import SyncRunner
 
 router = APIRouter(prefix="/api/sync", tags=["sync"], dependencies=[Depends(current_user)])
 
-_flows: dict[int, dict] = {}  # sign-ins under way, by Chorus account (in memory: a restart just starts the sign-in again)
+_flows: dict[int, dict] = {}  # device-code sign-ins under way, by Chorus account (in memory: a restart just starts the sign-in again)
+_popups: dict[str, dict] = {}  # popup sign-ins under way, by the `state` Google sends back
+POPUP_MINUTES = 10
 
 
 class SyncSettingsIn(BaseModel):
@@ -25,10 +32,42 @@ class SyncSettingsIn(BaseModel):
     backups_enabled: bool | None = None
     backups_keep: int | None = Field(None, ge=1, le=50)
     device_name: str | None = Field(None, min_length=1, max_length=100)
+    audio_cellular: bool | None = None  # may audio use mobile data: it means something on a phone, and is stored here for completeness
+
+
+class PasswordIn(BaseModel):
+    password: str = Field(max_length=200)
 
 
 def available() -> bool:
-    return bool(env.google_client_id)
+    return bool(env.google_client_id or env.google_web_client_id)
+
+
+def _scheme(request: Request) -> str:
+    return request.headers.get("x-forwarded-proto") or request.url.scheme
+
+
+def popup_ok(request: Request) -> bool:
+    """Google accepts a redirect to localhost, and to an https host name, but not to a bare IP address or plain http."""
+    host = request.url.hostname or ""
+    if host in ("localhost", "127.0.0.1", "::1"):
+        return True
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        return _scheme(request) == "https"
+
+
+def connect_mode(request: Request) -> str | None:
+    """How the person signs in from this page: a Google popup when the address allows it (and a Web client is configured), else the code at google.com/device."""
+    if env.google_web_client_id and popup_ok(request):
+        return "popup"
+    return "code" if env.google_client_id else None
+
+
+def redirect_uri(request: Request) -> str:
+    return f"{_scheme(request)}://{request.headers.get('host') or request.url.netloc}/api/sync/oauth/callback"
 
 
 def _need_available() -> None:
@@ -55,12 +94,22 @@ def _google_error(e: GoogleError) -> AppError:
     return AppError(f"sync_{e.kind}", str(e), 502)
 
 
-def _status(session: Session, user: User, runner: SyncRunner) -> dict:
+def _pending_popup(user_id: int) -> bool:
+    now = time.monotonic()
+    for k in [k for k, v in _popups.items() if v["expires"] < now]:
+        del _popups[k]
+    return any(v["user_id"] == user_id for v in _popups.values())
+
+
+def _status(session: Session, user: User, runner: SyncRunner, request: Request | None = None) -> dict:
     st = cloud.get_state(session, user)
     is_connected = cloud.connected(st)
     err = cloud.error_of(st) if is_connected else None
+    key_step = st.key_state if is_connected and st.key_state in ("set", "enter") else None
     if not is_connected:
         state = "disconnected"
+    elif key_step or st.key_state == "check":
+        state = "password"  # the sync password is chosen or typed first
     elif runner.is_running(user.id):
         state = "syncing"
     elif err:
@@ -72,9 +121,10 @@ def _status(session: Session, user: User, runner: SyncRunner) -> dict:
     return {
         "available": available(), "guest": user.is_guest, "connected": is_connected, "state": state, "error_message": err["message"] if err else None,
         "google_email": st.google_email if is_connected else None, "enabled": bool(st and st.enabled), "audio_enabled": bool(st and st.audio_enabled),
-        "backups_enabled": bool(st and st.backups_enabled), "backups_keep": st.backups_keep if st else 10, "device_id": st.device_id if st else None,
-        "device_name": st.device_name if st else None, "last_sync_at": st.last_sync_at if is_connected else None, "last_backup_at": st.last_backup_at if is_connected else None,
-        "flow": _flow_view(user.id),
+        "audio_cellular": bool(st and st.audio_cellular), "backups_enabled": bool(st and st.backups_enabled), "backups_keep": st.backups_keep if st else 10,
+        "key_step": key_step, "connect_mode": connect_mode(request) if request is not None else None, "oauth_pending": _pending_popup(user.id),
+        "device_id": st.device_id if st else None, "device_name": st.device_name if st else None,
+        "last_sync_at": st.last_sync_at if is_connected else None, "last_backup_at": st.last_backup_at if is_connected else None, "flow": _flow_view(user.id),
     }
 
 
@@ -86,14 +136,16 @@ def _flow_view(user_id: int) -> dict | None:
 
 
 @router.get("/status")
-def status(session: Session = Depends(get_session), user: User = Depends(current_user), runner: SyncRunner = Depends(get_sync_runner)):
-    return _status(session, user, runner)
+def status(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user), runner: SyncRunner = Depends(get_sync_runner)):
+    return _status(session, user, runner, request)
 
 
 @router.post("/connect")
 def connect(user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http)):
     """Starts Google's device sign-in: the person opens the address on any device and types the code."""
     _need_available()
+    if not env.google_client_id:
+        raise AppError("sync_unavailable", "The code sign-in is not set up on this server.", 404)
     _need_account(user)
     try:
         code: DeviceCode = cloud.oauth_client(http).start()
@@ -140,48 +192,103 @@ def poll(
         return {"status": "denied"}
     except GoogleError as e:
         raise _google_error(e)
-    if not tokens.refresh_token:
-        _flows.pop(user.id, None)
-        raise AppError("sync_no_refresh_token", "Google did not allow Chorus to stay connected. Try again.", 502)
     _flows.pop(user.id, None)
+    return _connected(session, user, tokens, runner, http)
+
+
+def _connected(session: Session, user: User, tokens, runner: SyncRunner, http: httpx.Client) -> dict:
+    """Google said yes (either way): keep the refresh token, find out where the sync password stands, and start syncing once it is settled."""
+    if not tokens.refresh_token:
+        raise AppError("sync_no_refresh_token", "Google did not allow Chorus to stay connected. Try again.", 502)
     first = not cloud.connected(cloud.get_state(session, user))
     st = cloud.ensure_state(session, user)
     st.refresh_token_enc, st.google_email, st.last_error = secrets.encrypt(tokens.refresh_token), tokens.email, None
     if first:
         st.enabled, st.backups_enabled = True, True
+        st.key_state = "check"
     session.commit()
+    try:
+        cloud.check_key(session, user, cloud.make_drive(st, http))  # first device: choose a password; another one: type it
+    except GoogleError:
+        pass  # the next round looks again
     runner.refresh_enabled()
     runner.trigger(user.id)
     return {"status": "connected", "google_email": st.google_email}
 
 
+@router.post("/oauth/start")
+def oauth_start(request: Request, user: User = Depends(current_user)):
+    """The popup sign-in: returns the Google address to open in a popup. Google sends the person back to /api/sync/oauth/callback."""
+    _need_available()
+    _need_account(user)
+    if connect_mode(request) != "popup":
+        raise AppError("popup_unavailable", "Signing in with a popup does not work at this address. Use the code instead.", 409)
+    verifier, challenge = OAuth.new_pkce()
+    state = token_urlsafe(24)
+    for k in [k for k, v in _popups.items() if v["user_id"] == user.id]:
+        del _popups[k]
+    _popups[state] = {"user_id": user.id, "verifier": verifier, "redirect_uri": redirect_uri(request), "expires": time.monotonic() + POPUP_MINUTES * 60}
+    return {"url": cloud.oauth_client(None, web=True).auth_url(env.google_auth_base, redirect_uri(request), state, challenge)}
+
+
+def _popup_page(kind: str, text: str) -> HTMLResponse:
+    # the page in the popup tells the page that opened it, then closes itself
+    return HTMLResponse(
+        f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Chorus</title>"
+        f"<body style='font:16px/1.5 monospace;padding:24px'><p>{html.escape(text)}</p>"
+        f"<script>try{{window.opener&&window.opener.postMessage({{chorusSync:{json.dumps(kind)}}},location.origin)}}catch(e){{}}setTimeout(function(){{window.close()}},400)</script></body>",
+    )
+
+
+@router.get("/oauth/callback")
+def oauth_callback(
+    state: str = "", code: str = "", error: str = "", session: Session = Depends(get_session), http: httpx.Client = Depends(get_google_http),
+    runner: SyncRunner = Depends(get_sync_runner),
+):
+    flow = _popups.pop(state, None)
+    if flow is None or flow["expires"] < time.monotonic():
+        return _popup_page("expired", "This sign-in has expired. Close this window and try again.")
+    if error or not code:
+        return _popup_page("denied", "Google Drive was not connected. You can close this window.")
+    user = session.get(User, flow["user_id"])
+    try:
+        tokens = cloud.oauth_client(http, web=True).exchange(code, flow["redirect_uri"], flow["verifier"])
+        _connected(session, user, tokens, runner, http)
+    except (GoogleError, AppError):
+        return _popup_page("error", "Google Drive could not be connected. You can close this window and try again.")
+    return _popup_page("connected", "Google Drive is connected. You can close this window.")
+
+
 @router.post("/connect/cancel")
 def cancel(user: User = Depends(current_user)):
     _flows.pop(user.id, None)
+    for k in [k for k, v in _popups.items() if v["user_id"] == user.id]:
+        del _popups[k]
     return {"ok": True}
 
 
 @router.post("/disconnect")
 def disconnect(
-    session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http),
+    request: Request, session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http),
     runner: SyncRunner = Depends(get_sync_runner),
 ):
-    """Revokes Google's access and forgets the token. Nothing local is touched, and nothing is deleted from Drive."""
+    """Revokes Google's access and forgets the token and the data key (connecting again asks for the sync password). Nothing local is touched, and nothing is deleted from Drive."""
     st = cloud.get_state(session, user)
     if st is not None and st.refresh_token_enc:
         token = secrets.decrypt(st.refresh_token_enc)
         if token and available():
-            cloud.oauth_client(http).revoke(token)
+            cloud.oauth_client(http, web=bool(env.google_web_client_id and not env.google_client_id)).revoke(token)
     if st is not None:
         st.refresh_token_enc, st.google_email, st.enabled, st.last_pull, st.last_push_hash, st.last_error, st.last_sync_at = None, None, False, None, None, None, None
+        st.data_key_enc, st.key_id, st.key_state = None, None, "check"
         session.commit()
     runner.refresh_enabled()
     runner.due.pop(user.id, None)
-    return _status(session, user, runner)
+    return _status(session, user, runner, request)
 
 
 @router.put("/settings")
-def put_settings(body: SyncSettingsIn, session: Session = Depends(get_session), user: User = Depends(current_user), runner: SyncRunner = Depends(get_sync_runner)):
+def put_settings(request: Request, body: SyncSettingsIn, session: Session = Depends(get_session), user: User = Depends(current_user), runner: SyncRunner = Depends(get_sync_runner)):
     st = _need_connected(session, user)
     for key, value in body.model_dump(exclude_unset=True).items():
         if value is not None:
@@ -190,16 +297,16 @@ def put_settings(body: SyncSettingsIn, session: Session = Depends(get_session), 
     runner.refresh_enabled()
     if body.enabled:
         runner.trigger(user.id)
-    return _status(session, user, runner)
+    return _status(session, user, runner, request)
 
 
 @router.post("/sync-now", status_code=202)
-def sync_now(session: Session = Depends(get_session), user: User = Depends(current_user), runner: SyncRunner = Depends(get_sync_runner)):
+def sync_now(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user), runner: SyncRunner = Depends(get_sync_runner)):
     st = _need_connected(session, user)
     if not st.enabled:
         raise AppError("sync_off", "Switch sync on first.", 409)
     runner.trigger(user.id)
-    return _status(session, user, runner)
+    return _status(session, user, runner, request)
 
 
 def _drive(session: Session, user: User, http: httpx.Client):
@@ -281,3 +388,68 @@ def remove_audio(session: Session = Depends(get_session), user: User = Depends(c
         return cloud.remove_audio(session, user, drive)
     except GoogleError as e:
         raise _google_error(e)
+
+
+@router.post("/key/set")
+def key_set(
+    request: Request, body: PasswordIn, session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http),
+    runner: SyncRunner = Depends(get_sync_runner),
+):
+    """First device: the sync password the person chose protects the key of everything Chorus keeps in Drive."""
+    _, drive = _drive(session, user, http)
+    try:
+        cloud.set_password(session, user, drive, body.password)
+    except GoogleError as e:
+        raise _google_error(e)
+    runner.trigger(user.id)
+    return _status(session, user, runner, request)
+
+
+@router.post("/key/enter")
+def key_enter(
+    request: Request, body: PasswordIn, session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http),
+    runner: SyncRunner = Depends(get_sync_runner),
+):
+    """Another device: the sync password opens the key. A wrong one is refused (422 wrong_sync_password)."""
+    _, drive = _drive(session, user, http)
+    try:
+        cloud.enter_password(session, user, drive, body.password)
+    except GoogleError as e:
+        raise _google_error(e)
+    runner.trigger(user.id)
+    return _status(session, user, runner, request)
+
+
+@router.post("/key/reset")
+def key_reset(
+    request: Request, session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http),
+    runner: SyncRunner = Depends(get_sync_runner),
+):
+    """"Start over" after a forgotten password (the UI asks first): the cloud copy is deleted, this device's data is untouched and goes up under a new password."""
+    _, drive = _drive(session, user, http)
+    try:
+        cloud.start_over(session, user, drive)
+    except GoogleError as e:
+        raise _google_error(e)
+    return _status(session, user, runner, request)
+
+
+@router.delete("/backups/{file_id}")
+def delete_backup(file_id: str, session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http)):
+    _, drive = _drive(session, user, http)
+    try:
+        cloud.delete_backup(drive, file_id)
+        return cloud.list_backups(drive)
+    except GoogleError as e:
+        raise _google_error(e)
+
+
+@router.get("/backups/{file_id}/download")
+def download_backup(file_id: str, session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http)):
+    """A backup in Drive as a plain file (decrypted): the same file "Save to file" makes."""
+    _, drive = _drive(session, user, http)
+    try:
+        data = cloud.backup_bytes(session, user, drive, file_id)
+    except GoogleError as e:
+        raise _google_error(e)
+    return Response(data, media_type="application/json", headers={"Content-Disposition": 'attachment; filename="chorus-backup.json"'})

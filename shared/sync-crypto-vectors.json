@@ -1,0 +1,59 @@
+{
+ "comment": "Encryption of Chorus's cloud files (see app/services/sync/crypto.py for the format). Python and TypeScript tests derive/wrap/encrypt with the given inputs and must reproduce the given outputs, and decrypt them back. n is small here only to keep the tests fast (real files use 32768).",
+ "keyFile": {
+  "password": "correct horse battery",
+  "dataKeyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "keyId": "0123456789abcdef",
+  "saltHex": "101112131415161718191a1b1c1d1e1f",
+  "nonceHex": "6465666768696a6b6c6d6e6f",
+  "n": 1024,
+  "expected": {
+   "format": "chorus-key",
+   "version": 1,
+   "keyId": "0123456789abcdef",
+   "kdf": {
+    "name": "scrypt",
+    "n": 1024,
+    "r": 8,
+    "p": 1,
+    "salt": "EBESExQVFhcYGRobHB0eHw=="
+   },
+   "wrap": {
+    "alg": "AES-256-GCM",
+    "nonce": "ZGVmZ2hpamtsbW5v",
+    "ciphertext": "ADfzueO/1QhUOOn7Sgg7jLwfy4yGuUz733S4jhwHLAZKnaA2B3WFAq9QKZN3OhU+"
+   }
+  }
+ },
+ "passwordNfc": {
+  "password": "pässword-é",
+  "note": "the password is normalised to Unicode NFC before scrypt: the decomposed spelling must open the same key file",
+  "decomposed": "pässword-é",
+  "saltHex": "000102030405060708090a0b0c0d0e0f",
+  "nonceHex": "000102030405060708090a0b",
+  "expected": {
+   "format": "chorus-key",
+   "version": 1,
+   "keyId": "0123456789abcdef",
+   "kdf": {
+    "name": "scrypt",
+    "n": 1024,
+    "r": 8,
+    "p": 1,
+    "salt": "AAECAwQFBgcICQoLDA0ODw=="
+   },
+   "wrap": {
+    "alg": "AES-256-GCM",
+    "nonce": "AAECAwQFBgcICQoL",
+    "ciphertext": "wVUpcl+9ItsUUdXsdnMweOG6O+F3koUpLId6Vy0NR2aH/AH4d4zno2OQxFrZSEqd"
+   }
+  }
+ },
+ "file": {
+  "dataKeyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "keyId": "0123456789abcdef",
+  "nonceHex": "c8c9cacbcccdcecfd0d1d2d3",
+  "plainHex": "1f8b08000000000002ffab56ca48cdc9c957b2522acf2f8a2935304833cb4951aa0500b0034f7c17000000",
+  "expectedHex": "43485359010123456789abcdefc8c9cacbcccdcecfd0d1d2d30ef369db86ccfb2076c3b4e8d44e26dd29d05efa2ea487aec49c0ba9e95ae2b866892a16915056bd32ff44d3ca728d6f9e6a780c7de6c2b42173d3"
+ }
+}
