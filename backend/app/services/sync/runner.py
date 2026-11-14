@@ -31,6 +31,7 @@ class SyncRunner:
         self.clock, self.debounce, self.interval, self.drive_options = clock, debounce, interval, drive_options or {}
         self.due: dict[int, float] = {}
         self.running: set[int] = set()
+        self.audio_pending: set[int] = set()  # accounts whose audio pass is still to run (it runs after the rounds that are due, and gives way to them)
         self.progress: dict[int, audio.Progress] = {}  # the audio transfer under way, by account
         self.failures: dict[int, int] = {}
         self._enabled_cache: set[int] = set()
@@ -67,7 +68,39 @@ class SyncRunner:
             ready = [uid for uid, at in self.due.items() if at <= now and uid not in self.running]
         for uid in ready:
             self.run_user(uid)
+        for uid in sorted(self.audio_pending):  # audio goes last, and stops (to come back) when a round is due
+            if self._round_waiting():
+                break
+            self.run_audio(uid)
         return ready
+
+    def _round_waiting(self) -> bool:
+        with self._lock:
+            return any(at <= self.clock() and uid not in self.running for uid, at in self.due.items())
+
+    def run_audio(self, user_id: int) -> None:
+        """One audio pass for an account: files up and down, between the rounds. It stops after the piece in flight when a round (Sync now, the 30 s after a
+        change, the 15 minutes, another account's) is due, and is picked up again after that round."""
+        self.audio_pending.discard(user_id)
+        try:
+            with self.factory() as session:
+                user = session.get(User, user_id)
+                st = session.get(SyncState, user_id) if user else None
+                if st is None or not st.enabled or not st.audio_enabled or not cloud.connected(st) or st.key_state != "ready":
+                    return
+                drive = cloud.make_drive(st, self._client(), **self.drive_options)
+                try:
+                    res = audio.sync_audio(session, user, drive, lambda p: self._progress(user_id, p), lambda: self._stop.is_set() or self._round_waiting())
+                    if res.interrupted and st.audio_enabled and not self._stop.is_set():
+                        self.audio_pending.add(user_id)
+                except GoogleError as e:
+                    session.rollback()
+                    st = session.get(SyncState, user_id)
+                    cloud.set_error(st, e)
+                    session.commit()
+                    self.trigger(user_id, self._retry(user_id))  # a round (which brings the audio pass again) after the pause
+        except Exception:
+            log.exception("audio pass failed")
 
     def is_running(self, user_id: int) -> bool:
         return user_id in self.running
@@ -121,8 +154,8 @@ class SyncRunner:
             cloud.run_round(session, user, drive, lyrics)
             if cloud.auto_backup_due(session, user):
                 cloud.create_backup(session, user, drive, auto=True)
-            if st.key_state == "ready":
-                audio.sync_audio(session, user, drive, lambda p: self._progress(user.id, p), self._stop.is_set)
+            if st.key_state == "ready" and st.audio_enabled:
+                self.audio_pending.add(user.id)  # (the transfers are a step of their own, so that they cannot hold up a round)
             self.failures.pop(user.id, None)
             return self.interval
         except AuthError as e:

@@ -279,3 +279,59 @@ def test_a_piece_drive_only_partly_kept_is_sent_again_from_where_drive_says(worl
     fake.short_accept = True  # every answer says "Range: bytes=0-N" with less than was sent (the fake refuses a piece that does not start at that offset)
     res = audio.sync_audio(a.session, a.user, drive_of(fake, a))
     assert res.uploaded == 1 and remote(fake)[0]["content"] == Path(song.file_path).read_bytes()
+
+
+def test_audio_gives_way_to_a_round_that_is_due_and_comes_back(world, tmp_path, monkeypatch):
+    fake, a, b = world
+    enable(fake, a, "A")
+    for i in range(3):
+        add_song(a, tmp_path, i + 1, f"S{i}", seconds=1.0)
+    monkeypatch.setattr(audio, "CHUNK", 4000)
+    clock = Clock()
+    runner = make_runner(fake, a, clock)
+    runner.trigger(a.user.id)
+    runner.tick()  # the round runs, then the audio pass
+    assert len(remote(fake)) == 3
+
+    # a person presses Sync now while files are moving: the audio pass stops after the piece in flight, the round runs first, the audio pass resumes
+    for s in a.session.scalars(select(Song)):
+        s.removed = False
+    for f in list(fake.files.values()):
+        if "sha256" in f["appProperties"]:
+            del fake.files[f["id"]]
+    runner.audio_pending.add(a.user.id)
+    pressed = []
+    orig = runner._progress
+
+    def press(uid, p):
+        if p is not None and p.bytes_done > 0 and not pressed:
+            pressed.append(1)
+            runner.trigger(uid)  # Sync now
+        orig(uid, p)
+
+    runner._progress = press
+    runner.run_audio(a.user.id)
+    assert pressed and len(remote(fake)) < 3  # it stopped early
+    assert a.user.id in runner.audio_pending and a.user.id in runner.due  # and will come back after the round
+    runner._progress = orig
+    rounds = []
+    import app.services.sync.cloud as cloud_mod
+
+    real = cloud_mod.run_round
+    monkeypatch.setattr(cloud_mod, "run_round", lambda *args, **kw: (rounds.append(1), real(*args, **kw))[1])
+    runner.tick()
+    assert rounds == [1] and len(remote(fake)) == 3  # the round ran first, then the audio pass finished the files
+
+
+def test_audio_does_not_start_while_another_account_s_round_is_due(world, tmp_path):
+    fake, a, _ = world
+    enable(fake, a, "A")
+    add_song(a, tmp_path, 1)
+    clock = Clock()
+    runner = make_runner(fake, a, clock)
+    runner.due[999] = clock.t - 1  # somebody else's round is due (and has not run yet)
+    runner.run_audio(a.user.id)
+    assert remote(fake) == [] and a.user.id in runner.audio_pending  # the pass stopped at once and is kept for later
+    del runner.due[999]
+    runner.tick()
+    assert len(remote(fake)) == 1

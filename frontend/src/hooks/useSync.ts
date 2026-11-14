@@ -86,24 +86,14 @@ export function useSync(say: Say) {
   }, [reload]);
 
   const connected = status?.connected ?? false;
-  useEffect(() => { // while the Google window is open: look at the server, and at the window (closing it is Cancel)
-    if (popup !== "waiting") return;
-    let closedAt: number | null = null;
+  useEffect(() => { // while the Google window is open: look at the server (it knows when Google sent the person back); Cancel is explicit
+    if (popup !== "waiting") return; // (the window's own `closed` flag is not trusted: Google's pages set Cross-Origin-Opener-Policy, which can make it read true at once)
     const onMessage = (e: MessageEvent) => { if (e.origin === location.origin && (e.data as { chorusSync?: string } | null)?.chorusSync) void reload(); };
     window.addEventListener("message", onMessage);
     const id = setInterval(async () => {
       const s = await reload();
       if (s?.connected) { setPopup(null); sayRef.current("ok", en.sync.connectedToast); return; }
-      if (s && !s.oauth_pending && closedAt === null) { setPopup(null); return; } // the server no longer waits (cancelled elsewhere, expired)
-      if (win.current?.closed) {
-        closedAt ??= Date.now();
-        if (Date.now() - closedAt > 2500) { // closed without finishing: the same as Cancel
-          setPopup(null);
-          await api.syncCancel().catch(() => undefined);
-          sayRef.current("error", en.sync.popupClosed);
-          await reload();
-        }
-      }
+      if (s && !s.oauth_pending) { setPopup(null); sayRef.current("error", en.sync.popupClosed); } // the server no longer waits (it expired, or Google said no)
     }, 1000);
     return () => { window.removeEventListener("message", onMessage); clearInterval(id); };
   }, [popup, reload]);

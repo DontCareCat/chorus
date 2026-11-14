@@ -276,19 +276,35 @@ describe("sign-in", () => {
     expect(screen.getByRole("button", { name: "Try again" }).className).toBe("btn small");
     expect(api.syncCancel).toHaveBeenCalled();
   });
-  it("is the same as Cancel when the pop-up is closed without finishing", async () => {
+  it("does not cancel just because the window reads as closed (Google's pages can make it so at once): the server decides", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await show({ ...base, connect_mode: "popup" });
-    const popup = { closed: false, close: vi.fn() };
+    const popup = { closed: true, close: vi.fn() }; // as with a Cross-Origin-Opener-Policy
     vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
     api.syncOauthStart.mockResolvedValue({ url: "https://accounts.google.com/x" });
     api.syncStatus.mockResolvedValue({ ...base, connect_mode: "popup", oauth_pending: true });
     fireEvent.click(screen.getByRole("button", { name: "Connect Google Drive" }));
     await screen.findByText("Finish signing in in the Google window.");
-    popup.closed = true;
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
+    expect(screen.getByText("Finish signing in in the Google window.")).not.toBeNull(); // still waiting
+    expect(api.syncCancel).not.toHaveBeenCalled();
+    api.syncStatus.mockResolvedValue(connected()); // Google sent the person back: the server has the token
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    await screen.findByText("ye@example.test");
+    expect(say).toHaveBeenCalledWith("ok", "Google Drive connected");
+  });
+  it("tells the person when the server stopped waiting (the sign-in expired or was refused)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await show({ ...base, connect_mode: "popup" });
+    vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn() } as unknown as Window);
+    api.syncOauthStart.mockResolvedValue({ url: "https://accounts.google.com/x" });
+    api.syncStatus.mockResolvedValue({ ...base, connect_mode: "popup", oauth_pending: true });
+    fireEvent.click(screen.getByRole("button", { name: "Connect Google Drive" }));
+    await screen.findByText("Finish signing in in the Google window.");
+    api.syncStatus.mockResolvedValue({ ...base, connect_mode: "popup", oauth_pending: false });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
     await waitFor(() => expect(say).toHaveBeenCalledWith("error", "Google Drive was not connected."));
-    expect(api.syncCancel).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Connect Google Drive" })).not.toBeNull();
   });
   it("shows the code (not a pop-up) on a LAN address, with the reason", async () => {
     await show({ ...base, connect_mode: "code", flow: { user_code: "ABCD-EFGH", verification_url: "https://www.google.com/device", expires_in: 900 } });

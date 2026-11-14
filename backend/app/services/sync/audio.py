@@ -53,6 +53,7 @@ class AudioResult:
     downloaded: int = 0
     skipped_big: int = 0
     failed: list[str] = field(default_factory=list)
+    interrupted: bool = False  # stopped before everything was done (audio switched off, or a round was waiting its turn)
 
 
 def file_name(song: Song, ext: str) -> str:
@@ -232,7 +233,7 @@ def sync_audio(
                 p.bytes_done = base
                 progress(p)
     except Stopped:
-        pass
+        out.interrupted = True
     finally:
         progress(None)
     return out

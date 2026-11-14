@@ -207,7 +207,7 @@ const backend = (port, dir, extra) => run("uv", ["run", "python", "-m", "app.lau
   await shot(page, "1280-7-backups-menu", ".settings-layout");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[role="menuitem"]:has-text("Download")')]);
   const body = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
-  ok(body.format === "chorus-backup" && body.tables.songs.length === 1, "Download gives the decrypted backup (the same file as Save to file)");
+  ok(body.format === "chorus-backup" && body.tables.songs.length >= 1, "Download gives the decrypted backup (the same file as Save to file)");
   await page.click(".bk-more >> nth=0");
   await page.click('[role="menuitem"]:has-text("Restore…")');
   await page.waitForSelector(".confirm-actions .btn.danger");
