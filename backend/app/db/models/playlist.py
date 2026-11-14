@@ -18,6 +18,7 @@ class Playlist(Base):
     name: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    sync_updated_at: Mapped[str | None] = mapped_column(String(64), default=None)  # hybrid logical clock of the last local change that syncs (services/sync/hlc.py); None = never changed here
 
 
 class PlaylistSong(Base):

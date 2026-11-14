@@ -14,6 +14,7 @@ class SongSource(str, enum.Enum):
     import_ = "import"  # copied from a server path into MEDIA_DIR
     upload = "upload"  # uploaded from the browser
     youtube = "youtube"  # played by the YouTube player; no file
+    cloud = "cloud"  # known from another device through sync; no audio file here yet (unavailable until it arrives)
 
 
 class LyricsStatus(str, enum.Enum):
@@ -53,6 +54,8 @@ class Song(Base):
     )
     content_hash: Mapped[str] = mapped_column(String(64), unique=True)  # SHA-256 of the audio file
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    sync_updated_at: Mapped[str | None] = mapped_column(String(64), default=None)  # hybrid logical clock of the last local change that syncs (services/sync/hlc.py); None = never changed here
+    sync_timing_at: Mapped[str | None] = mapped_column(String(64), default=None)  # the same clock for the timing edit (lyrics_times_edited), which syncs on its own
 
     lyrics: Mapped[list["Lyrics"]] = relationship(back_populates="song")  # noqa: F821
 

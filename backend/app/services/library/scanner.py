@@ -28,6 +28,15 @@ def register_song(
             return existing, False
         existing.removed = False
         session.commit()
+    if existing is not None and existing.source == SongSource.cloud:  # known from another device: here is its audio
+        tags = read_tags(path)
+        final = path if source == SongSource.library else store_in_media(path, digest, media_dir)
+        existing.source, existing.file_path, existing.file_name, existing.available = source, str(final.resolve()), path.name, True
+        existing.sample_rate, existing.has_cover = tags.sample_rate, extract_cover(path) is not None
+        if existing.duration <= 0:
+            existing.duration = tags.duration
+        session.commit()
+        return existing, False
     if existing is not None:
         if source == SongSource.library and existing.source == SongSource.library and str(path) != existing.file_path:
             if not Path(existing.file_path).exists():  # moved file → re-link

@@ -1,0 +1,64 @@
+"""cloud sync: change stamps, tombstones and the per-account sync state
+
+Revision ID: 0018
+Revises: 0017
+
+sync_updated_at (the hybrid logical clock of the last local change, see app/services/sync/hlc.py) on songs, lyrics, dictionary entries, playlists,
+app settings and users; songs.sync_timing_at for the timing edit. NULL = never changed here, which counts as older than any edit.
+sync_tombstones: what was deleted, so the deletion travels. sync_state: one row per account that connected a Google Drive.
+"""
+import sqlalchemy as sa
+from alembic import op
+
+from app.db.models.types import UTCDateTime
+
+revision = "0018"
+down_revision = "0017"
+branch_labels = None
+depends_on = None
+
+STAMPED = ("songs", "lyrics", "dictionary_entries", "playlists", "app_settings", "users")
+
+
+def upgrade() -> None:
+    for table in STAMPED:
+        with op.batch_alter_table(table) as batch:
+            batch.add_column(sa.Column("sync_updated_at", sa.String(64), nullable=True))
+    with op.batch_alter_table("songs") as batch:
+        batch.add_column(sa.Column("sync_timing_at", sa.String(64), nullable=True))
+    op.create_table(
+        "sync_tombstones",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=True),
+        sa.Column("entity", sa.String(32), nullable=False),
+        sa.Column("sync_key", sa.String(255), nullable=False),
+        sa.Column("deleted_at", sa.String(64), nullable=False),
+        sa.UniqueConstraint("entity", "sync_key", "user_id", name="uq_sync_tombstone"),
+    )
+    op.create_index("ix_sync_tombstones_user_id", "sync_tombstones", ["user_id"])
+    op.create_table(
+        "sync_state",
+        sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column("device_id", sa.String(64), nullable=False),
+        sa.Column("device_name", sa.String(100), nullable=False, server_default=""),
+        sa.Column("google_email", sa.String(255), nullable=True),
+        sa.Column("refresh_token_enc", sa.Text(), nullable=True),
+        sa.Column("enabled", sa.Boolean(), nullable=False, server_default="0"),
+        sa.Column("audio_enabled", sa.Boolean(), nullable=False, server_default="0"),
+        sa.Column("backups_enabled", sa.Boolean(), nullable=False, server_default="0"),
+        sa.Column("backups_keep", sa.Integer(), nullable=False, server_default="10"),
+        sa.Column("last_pull", sa.Text(), nullable=True),
+        sa.Column("last_push_hash", sa.String(64), nullable=True),
+        sa.Column("last_sync_at", UTCDateTime(), nullable=True),
+        sa.Column("last_error", sa.Text(), nullable=True),
+    )
+
+
+def downgrade() -> None:
+    op.drop_table("sync_state")
+    op.drop_table("sync_tombstones")
+    with op.batch_alter_table("songs") as batch:
+        batch.drop_column("sync_timing_at")
+    for table in reversed(STAMPED):
+        with op.batch_alter_table(table) as batch:
+            batch.drop_column("sync_updated_at")

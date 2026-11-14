@@ -22,6 +22,7 @@ class User(Base):
     translation_language: Mapped[str] = mapped_column(String(16), default="en", server_default="en")  # what the dictionary translates into
     dictionary_mode: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")  # auto: answered words are added; manual: only the words the user picks
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    sync_updated_at: Mapped[str | None] = mapped_column(String(64), default=None)  # hybrid logical clock of the last local change that syncs (services/sync/hlc.py); None = never changed here
 
 
 class UserSession(Base):

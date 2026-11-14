@@ -17,6 +17,8 @@ router = APIRouter(prefix="/api", tags=["games"], dependencies=[Depends(current_
 @router.post("/games", response_model=GameOut, status_code=201)
 def create_game(body: GameCreate, session: Session = Depends(get_session), user: User = Depends(current_user)):
     song = get_song(body.song_id, session)
+    if song.source == SongSource.cloud:
+        raise AppError("in_cloud", "This song is known from another device; its audio file has not arrived here yet", 409)
     if song.source == SongSource.youtube and (not load_settings(session).youtube_enabled or not song.available):
         raise AppError("youtube_disabled" if song.available else "video_unavailable", "This YouTube song cannot be played (switched off in Settings, or the video is gone)", 403)
     return play.game_out(session, play.create_game(session, song, body.difficulty, user, body.mode))

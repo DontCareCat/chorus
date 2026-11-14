@@ -24,6 +24,7 @@ class Lyrics(Base):
     is_synced: Mapped[bool] = mapped_column(Boolean, default=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)  # newest attached lyrics; old rows kept for old games
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    sync_updated_at: Mapped[str | None] = mapped_column(String(64), default=None)  # hybrid logical clock of the last local change that syncs (services/sync/hlc.py); None = never changed here
 
     song: Mapped[Song] = relationship(back_populates="lyrics")
     lines: Mapped[list["LyricLine"]] = relationship(

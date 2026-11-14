@@ -480,6 +480,8 @@ def cover_remove(song: Song = Depends(get_song), session: Session = Depends(get_
 
 @router.get("/songs/{song_id}/audio")
 def stream_audio(song: Song = Depends(get_song)):
+    if song.source == SongSource.cloud:
+        raise AppError("in_cloud", "This song is known from another device; its audio file has not arrived here", 404)
     if song.file_path is None:
         raise AppError("no_file", "This song is played from YouTube and has no audio file", 404)
     path = Path(song.file_path)

@@ -38,6 +38,7 @@ class DictionaryEntry(Base):
     lapses: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     introduced_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)  # first review (the daily limit of new cards)
     last_reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    sync_updated_at: Mapped[str | None] = mapped_column(String(64), default=None)  # hybrid logical clock of the last local change of the word itself (not of its review schedule, which has last_reviewed_at) (services/sync/hlc.py); None = never changed here
 
     examples: Mapped[list["DictionaryExample"]] = relationship(
         back_populates="entry", order_by="DictionaryExample.id", cascade="all, delete-orphan"
