@@ -37,4 +37,6 @@ class SyncState(Base):
     last_pull: Mapped[str | None] = mapped_column(Text, default=None)  # JSON: per device file, the modifiedTime merged last
     last_push_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     last_sync_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
-    last_error: Mapped[str | None] = mapped_column(Text, default=None)
+    last_error: Mapped[str | None] = mapped_column(Text, default=None)  # JSON {kind, message, since}
+    last_backup_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    last_backup_hash: Mapped[str | None] = mapped_column(String(64), default=None)

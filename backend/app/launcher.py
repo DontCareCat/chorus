@@ -40,6 +40,7 @@ def prepare_environment(
 ) -> Path | None:
     """Point the database and media settings at the data directory, unless the user set them explicitly."""
     raw = data_dir_arg or env.get("CHORUS_DATA_DIR")
+    userconfig.apply_google(Path(raw).expanduser().resolve() / userconfig.CONFIG_FILE if raw else (userconfig.default_data_dir() / userconfig.CONFIG_FILE if tray else None), env)
     if raw:
         data_dir = Path(raw).expanduser().resolve()
     elif tray:

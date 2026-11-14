@@ -214,3 +214,14 @@ def _fresh_login_throttle():
     auth.throttle.reset()
     yield
     auth.throttle.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_background_sync(monkeypatch):
+    """Cloud sync is off unless a test turns it on (no Google client id, no runner thread), and no sign-in is left over from another test."""
+    from app.api.routes import sync as sync_routes
+
+    monkeypatch.setattr(env, "google_client_id", "")
+    monkeypatch.setattr(env, "google_client_secret", "")
+    monkeypatch.setattr(env, "sync_runner", False)
+    sync_routes._flows.clear()

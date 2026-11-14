@@ -4,6 +4,7 @@ version = "0.7.0-beta.1"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.0",
+    "cryptography>=50.0.2",
     "fastapi>=0.142.2",
     "httpx>=0.28.1",
     "mutagen>=1.48.1",

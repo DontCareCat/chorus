@@ -50,7 +50,9 @@ def upgrade() -> None:
         sa.Column("last_pull", sa.Text(), nullable=True),
         sa.Column("last_push_hash", sa.String(64), nullable=True),
         sa.Column("last_sync_at", UTCDateTime(), nullable=True),
-        sa.Column("last_error", sa.Text(), nullable=True),
+        sa.Column("last_error", sa.Text(), nullable=True),  # JSON {kind, message, since}
+        sa.Column("last_backup_at", UTCDateTime(), nullable=True),
+        sa.Column("last_backup_hash", sa.String(64), nullable=True),
     )
 
 

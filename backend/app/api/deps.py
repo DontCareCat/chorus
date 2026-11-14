@@ -128,3 +128,24 @@ def admin_user(user: User = Depends(current_user)) -> User:
     if not user.is_admin:
         raise AppError("admin_required", "Only the administrator can do this.", 403)
     return user
+
+
+_runner = None
+
+
+def get_sync_runner():  # overridden in tests
+    """The one background sync runner of this process (made on first use; main starts its thread when a Google client is configured)."""
+    global _runner
+    if _runner is None:
+        from app.services.sync import track
+        from app.services.sync.runner import SyncRunner
+
+        _runner = SyncRunner(SessionLocal)
+        track.change_listeners.append(_runner.notify_change)
+    return _runner
+
+
+def get_google_http():  # overridden in tests
+    import httpx
+
+    return httpx.Client(timeout=30)

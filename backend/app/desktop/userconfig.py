@@ -9,7 +9,7 @@ import logging
 import os
 import sys
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -57,6 +57,18 @@ def update_config(path: Path, **changes: object) -> None:
     lines = ["# Chorus settings. Restart Chorus after editing.", ""]
     lines += [f"{key} = {_toml_value(value)}" for key, value in data.items() if not isinstance(value, (dict, list))]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+GOOGLE_KEYS = {"google_client_id": "GOOGLE_CLIENT_ID", "google_client_secret": "GOOGLE_CLIENT_SECRET", "google_oauth_base": "GOOGLE_OAUTH_BASE", "google_drive_base": "GOOGLE_DRIVE_BASE"}
+
+
+def apply_google(config_path: Path | None, env: "MutableMapping[str, str]") -> None:
+    """Cloud sync's Google client from config.toml goes into the environment unless the environment already has it (environment > config.toml;
+    ~/.chorus-google.toml is the last fallback and is read by app.core.config)."""
+    config = read_config(config_path)
+    for key, name in GOOGLE_KEYS.items():
+        if config.get(key) and not env.get(name):
+            env[name] = str(config[key])
 
 
 def _parse_bool(value: object) -> bool | None:

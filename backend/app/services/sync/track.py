@@ -75,14 +75,24 @@ def _stamp(obj, at: str) -> None:
     obj.sync_updated_at = at
 
 
+change_listeners: list = []  # called (no arguments) after a commit that changed something that syncs: the runner schedules a round
+
+
 def track_changes(session: Session, _context, _instances) -> None:
     if session.info.get("sync_no_track"):
         return
     new, dirty, deleted = list(session.new), [o for o in session.dirty if session.is_modified(o)], list(session.deleted)
     if not any(isinstance(o, (Song, Lyrics, DictionaryEntry, Playlist, PlaylistSong, AppSetting, User)) for o in (*new, *dirty, *deleted)):
         return
+    session.info["sync_changed"] = True
     with session.no_autoflush:
         _track(session, new, dirty, deleted)
+
+
+def _committed(session: Session) -> None:
+    if session.info.pop("sync_changed", False):
+        for callback in list(change_listeners):
+            callback()
 
 
 def _track(session: Session, new: list, dirty: list, deleted: list) -> None:
@@ -161,3 +171,5 @@ def _touch_playlist(session: Session, playlist_id: int | None, stamp) -> None:
 
 
 event.listen(Session, "before_flush", track_changes)
+event.listen(Session, "after_commit", _committed)
+event.listen(Session, "after_soft_rollback", lambda session, _prev: session.info.pop("sync_changed", False))
