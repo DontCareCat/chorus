@@ -1,5 +1,11 @@
 # Changelog
 
+## Cloud sync groundwork (web, beta 0.3.0, steps 1-2: no Google code yet)
+- `shared/sync-vectors.json`: merge cases (last-writer-wins by hybrid logical clock, ties by device id, tombstones against earlier and later edits, dictionary review state, playlists, per-key settings, insert-only games, newer schema skipped), read by the Python tests (the Android TS tests will read the same file).
+- `app/services/sync/`: `hlc.py` (clock), `model.py` (the `chorus-sync` state document, schema 1), `merge.py` (pure), `export.py` / `apply.py` (database to state and back; a song only another device has becomes a `cloud` song, unavailable until its audio arrives), `track.py` (a `before_flush` hook stamps `sync_updated_at` and writes tombstones, so no service needed changing), `backup.py`.
+- Migration 0018: `sync_updated_at` on songs, lyrics, dictionary entries, playlists, app settings and users, `songs.sync_timing_at`, tables `sync_tombstones` and `sync_state`.
+- Backup to a file per account: `GET /api/backup`, `POST /api/backup/restore` (plain or gzipped JSON in the shape of the phone's `chorus-backup`, tables keyed by sync keys; the replaced data is saved in the data folder's `backups/` first).
+
 ## Dictionary: select mode and infinite scroll (web, with Android beta.26)
 - Select mode (item 17, without subsets): a long press on a word (phones) or the Select button (PC) ticks words; the bar has select-all for every word the filters show, "N selected", ⋮ with Pause reviews / Resume reviews / Reset progress, a red Remove and the X. Remove and Reset ask first; Back, Esc or X leave select mode. `POST /api/dictionary/bulk {action, ids | filter + exclude}`, so "Select all" never sends thousands of ids.
 - Long press (dictionary and library rows): a finger flick never counts as a long press. Any scroll cancels the press, and the hold is decided one frame after its timer, so the finger's queued moves get their turn on a busy page (found on the emulator: a flick while a page of words rendered ticked a word).
