@@ -156,7 +156,7 @@ class OAuth:
 
     def revoke(self, token: str) -> None:
         try:
-            self.http.post(f"{self.base}/revoke", data={"token": token})
+            self.http.post(f"{self.base}/revoke", data={"token": token, "client_id": self.client_id, "client_secret": self.client_secret})
         except httpx.TransportError:
             pass  # the token is forgotten here either way
 
@@ -270,13 +270,20 @@ class Drive:
         r = self._request("PUT", url, headers={"Content-Range": f"bytes */{size}"})
         if r.status_code in (200, 201):
             return r.json()
+        return self._received(r)
+
+    def resumable_put(self, url: str, offset: int, piece: bytes, size: int, mime: str = "application/octet-stream") -> dict | int:
+        """Sends one piece. The finished file's metadata comes back with the last one; otherwise the offset the session now has (Drive's `Range` header: it
+        may have kept less than was sent, and the next piece must start there)."""
+        r = self._request("PUT", url, content=piece, headers={"Content-Range": f"bytes {offset}-{offset + len(piece) - 1}/{size}", "Content-Type": mime})
+        if r.status_code in (200, 201):
+            return r.json()
+        return self._received(r)
+
+    @staticmethod
+    def _received(r: httpx.Response) -> int:
         got = r.headers.get("Range", "")
         return int(got.split("-")[1]) + 1 if got.startswith("bytes=") else 0
-
-    def resumable_put(self, url: str, offset: int, piece: bytes, size: int, mime: str = "application/octet-stream") -> dict | None:
-        """Sends one piece; the finished file's metadata comes back with the last one."""
-        r = self._request("PUT", url, content=piece, headers={"Content-Range": f"bytes {offset}-{offset + len(piece) - 1}/{size}", "Content-Type": mime})
-        return r.json() if r.status_code in (200, 201) else None
 
     def resumable_upload(self, name: str, chunks: Iterable[bytes], size: int, app_properties: dict[str, str], mime: str = "application/octet-stream", parent: str = FOLDER) -> dict:
         """Upload a whole file in pieces (the simple form: no resuming)."""
@@ -285,7 +292,7 @@ class Drive:
         for piece in chunks:
             last = self.resumable_put(url, offset, piece, size, mime)
             offset += len(piece)
-        if last is None:
+        if not isinstance(last, dict):
             raise DriveError("The upload did not finish.")
         return last
 

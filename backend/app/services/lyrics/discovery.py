@@ -104,6 +104,15 @@ def _has_active_lyrics(session: Session, song: Song) -> bool:
 def discover_lyrics(
     session: Session, song: Song, lrclib: CachedLrclib, cfg: RuntimeSettings, skip_if_has_lyrics: bool = False,
 ) -> DiscoveryResult:
+    from app.services.sync.track import machine_made
+
+    with machine_made(session):  # lyrics the app finds by itself are not a choice a person made: sync stamps them as the oldest thing there is
+        return _discover_lyrics(session, song, lrclib, cfg, skip_if_has_lyrics)
+
+
+def _discover_lyrics(
+    session: Session, song: Song, lrclib: CachedLrclib, cfg: RuntimeSettings, skip_if_has_lyrics: bool = False,
+) -> DiscoveryResult:
     """Sidecar .lrc → LRCLIB exact match → LRCLIB search. Attaches only confident matches.
 
     `skip_if_has_lyrics` (background discovery) never overrides lyrics the user already attached; and a lookup

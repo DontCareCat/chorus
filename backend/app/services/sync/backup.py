@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings as env
 from app.core.errors import AppError
 from app.db.models import DictionaryEntry, Game, Playlist, PlaylistSong, User
+from app.services.sync import hlc, schema
 from app.services.sync.apply import apply_state
 from app.services.sync.export import build_records
 from app.services.sync.model import PROFILE_FIELDS, PROFILE_KEY, SYNCED_SETTINGS, iso
@@ -90,30 +91,40 @@ def save_before_restore(session: Session, user: User, now: datetime | None = Non
 
 def restore_backup(session: Session, user: User, doc: dict, now: datetime | None = None) -> dict:
     """Replace the account's games, words, playlists, settings and profile with the backup's, and bring back its songs' facts and lyrics choices.
-    Everything restored is stamped as changed now, so a following sync makes the other devices follow (and what the restore removed is deleted there too)."""
-    records = _records(doc)  # validated before anything is touched
-    saved = save_before_restore(session, user, now)
-    for game in session.scalars(select(Game).where(Game.user_id == user.id)):
-        session.delete(game)  # answers go with it
-    for entry in session.scalars(select(DictionaryEntry).where(DictionaryEntry.user_id == user.id)):
-        session.delete(entry)  # tombstones are written for these (change tracking), and dropped again below for the words the backup has
-    for p in session.scalars(select(Playlist).where(Playlist.user_id == user.id)):
-        session.execute(delete(PlaylistSong).where(PlaylistSong.playlist_id == p.id))
-        session.delete(p)
-    session.commit()
-
-    hlc = clock(session)
-    for kind, recs in records.items():
-        if kind != "games":
-            for rec in recs.values():
-                rec["updated_at"] = hlc.now()
+    Everything restored is stamped as changed now, so a following sync makes the other devices follow (and what the restore removed is deleted there too).
+    The file is checked completely first, and the whole replacement is one transaction: when anything fails nothing has changed."""
+    records = _records(doc)
+    records["settings"] = schema.sanitize({"settings": records["settings"]})[0]["settings"]  # a setting that does not fit is left out, not fatal
     profile = {f: doc.get("profile", {}).get(f, getattr(user, f)) for f in PROFILE_FIELDS}
-    records["profile"] = {PROFILE_KEY: {"updated_at": hlc.now(), **profile}}
-    _, tombstones = build_records(session, user)
-    for entity in tombstones:  # a word or playlist the backup has was just deleted by the clearing above, but it is back
-        for key in [k for k in tombstones[entity] if k in records[entity]]:
-            del tombstones[entity][key]
-    res = apply_state(session, user, {"records": records, "tombstones": tombstones})
+    records["profile"] = {PROFILE_KEY: {"updated_at": hlc.EPOCH, **profile}}
+    try:
+        schema.sanitize(records, strict=True)
+    except ValueError as e:
+        raise AppError("invalid_backup", f"The backup is damaged ({e}).", 422) from e
+    saved = save_before_restore(session, user, now)
+    try:
+        for game in session.scalars(select(Game).where(Game.user_id == user.id)):
+            session.delete(game)  # answers go with it
+        for entry in session.scalars(select(DictionaryEntry).where(DictionaryEntry.user_id == user.id)):
+            session.delete(entry)  # tombstones are written for these (change tracking), and dropped again below for the words the backup has
+        for p in session.scalars(select(Playlist).where(Playlist.user_id == user.id)):
+            session.execute(delete(PlaylistSong).where(PlaylistSong.playlist_id == p.id))
+            session.delete(p)
+        session.flush()  # (the tombstones of the clearing exist from here, with stamps older than the ones below)
+        clock_ = clock(session)
+        for kind, recs in records.items():
+            if kind != "games":
+                for rec in recs.values():
+                    rec["updated_at"] = clock_.now()
+        _, tombstones = build_records(session, user)
+        for entity in tombstones:  # a word or playlist the backup has was just deleted by the clearing above, but it is back
+            for key in [k for k in tombstones[entity] if k in records[entity]]:
+                del tombstones[entity][key]
+        res = apply_state(session, user, {"records": records, "tombstones": tombstones}, commit=False)
+        session.commit()
+    except BaseException:
+        session.rollback()
+        raise
     return {
         "songs": len(records["songs"]), "games": len(records["games"]) - res.games_waiting, "words": len(records["dictionary"]), "playlists": len(records["playlists"]),
         "saved_as": saved.name, "lyrics_to_fetch": res.lyrics_to_fetch,

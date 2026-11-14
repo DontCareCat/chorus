@@ -16,7 +16,7 @@ class DictionaryEntry(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     language: Mapped[str] = mapped_column(String(16))  # language of the song the word comes from
-    word: Mapped[str] = mapped_column(String(100))  # casefolded: the key
+    word: Mapped[str] = mapped_column(String(100).with_variant(String(100, collation="utf8mb4_bin"), "mysql"))  # casefolded: the key (binary on MySQL: schon and schön are two words)
     surface: Mapped[str] = mapped_column(String(100))  # as it was sung
     lemma: Mapped[str | None] = mapped_column(String(100), default=None)  # dictionary form, when Wiktionary says the word is an inflection
     article: Mapped[str | None] = mapped_column(String(16), default=None)  # der / die / das, le / la ...; None when unknown or none

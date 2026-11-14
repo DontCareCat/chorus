@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
 EPOCH = "1970-01-01T00:00:00.000Z-0000-"  # what a record that was never changed here counts as: older than any edit
+LEGACY_DELETION = "1970-01-01T00:00:00.001Z-0000-"  # a song hidden before sync existed: later than a never-edited record, earlier than any real edit
 _PATTERN = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)-([0-9a-f]{4})-(.*)$")
 MAX_COUNTER = 0xFFFF
 

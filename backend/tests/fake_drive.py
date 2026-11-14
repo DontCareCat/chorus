@@ -22,6 +22,16 @@ def _id_token(email: str) -> str:
     return f"x.{part}.y"
 
 
+class Tokens(dict):
+    """Refresh tokens by the client that was given them: Google refuses a refresh with another client's id (set-like for the tests' convenience)."""
+
+    def add(self, token: str, client: str | None = None) -> None:
+        self[token] = client  # None = whichever client asks (a token a test made up)
+
+    def discard(self, token: str) -> None:
+        self.pop(token, None)
+
+
 class Interrupted(Exception):
     """The connection broke in the middle of a request (nothing is answered)."""
 
@@ -32,12 +42,13 @@ class FakeGoogle:
         self.files: dict[str, dict] = {}
         self.approve_after, self.slow_down_first, self.deny, self.expire, self.offline, self.quota_full = 2, False, False, False, False, False
         self.fail_next: list[tuple[int, str]] = []
+        self.short_accept = False
         self.put_bytes, self.fail_put_after = 0, None  # `fail_put_after`: the upload breaks (a dropped connection) once this many bytes have been sent in all
         self.quota = {"limit": "16106127360", "usage": "1048576"}
         self.codes: dict[str, dict] = {}
         self.auth_codes: dict[str, dict] = {}
         self.last_auth: dict = {}
-        self.refresh_tokens: set[str] = set()
+        self.refresh_tokens = Tokens()
         self.access_tokens: set[str] = set()
         self.revoked: list[str] = []
         self.sessions: dict[str, dict] = {}
@@ -115,19 +126,25 @@ class FakeGoogle:
             if c is None or c["challenge"] != challenge or c["redirect_uri"] != form.get("redirect_uri"):
                 return self._err(400, error="invalid_grant")
             refresh = self._next("refresh")
-            self.refresh_tokens.add(refresh)
+            self.refresh_tokens.add(refresh, form.get("client_id"))
             return self._json({"access_token": self._access(), "expires_in": 3600, "refresh_token": refresh, "id_token": _id_token(self.email), "scope": c["scope"]})
         if u.path == "/device/code":
             code = self._next("dev")
             self.codes[code] = {"polls": 0, "user_code": f"ABCD-{self._n:04d}"}
             return self._json({"device_code": code, "user_code": self.codes[code]["user_code"], "verification_url": "https://www.google.com/device", "expires_in": 1800, "interval": 1})
         if u.path == "/revoke":
+            owner = self.refresh_tokens.get(form.get("token", ""))
             self.revoked.append(form.get("token", ""))
-            self.refresh_tokens.discard(form.get("token", ""))
+            if owner is None or owner == form.get("client_id"):
+                self.refresh_tokens.discard(form.get("token", ""))
             return self._json({})
         if form.get("grant_type") == "refresh_token":
-            if form.get("refresh_token") not in self.refresh_tokens:
+            tok = form.get("refresh_token")
+            if tok not in self.refresh_tokens:
                 return self._err(400, error="invalid_grant")
+            owner = self.refresh_tokens[tok]
+            if owner is not None and owner != form.get("client_id"):  # a token belongs to the client that was given it
+                return self._err(401, error="unauthorized_client")
             return self._json({"access_token": self._access(), "expires_in": 3600})
         c = self.codes.get(form.get("device_code", ""))
         if c is None or self.expire:
@@ -140,7 +157,7 @@ class FakeGoogle:
         if c["polls"] <= self.approve_after:
             return self._err(428, error="authorization_pending")
         refresh = self._next("refresh")
-        self.refresh_tokens.add(refresh)
+        self.refresh_tokens.add(refresh, form.get("client_id"))
         return self._json({"access_token": self._access(), "expires_in": 3600, "refresh_token": refresh, "id_token": _id_token(self.email), "scope": "x"})
 
     def _access(self) -> str:
@@ -194,6 +211,8 @@ class FakeGoogle:
             start = int(rng.split(" ")[1].split("-")[0])
             if start != len(s["data"]):
                 return self._err(400, "badRequest")
+            if self.short_accept:  # Drive keeps only half of each piece and says so in its Range header
+                body = body[: max(1, len(body) // 2)]
             self.put_bytes += len(body)
             if self.fail_put_after is not None and self.put_bytes > self.fail_put_after:  # the connection broke after this much arrived
                 s["data"] += body

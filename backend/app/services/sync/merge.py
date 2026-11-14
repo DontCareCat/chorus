@@ -6,7 +6,7 @@ associative and idempotent: the order devices sync in does not matter and mergin
 import copy
 import json
 
-from app.services.sync.model import REVIEW_FIELDS, SCHEMA, SYNCED_SETTINGS, TOMBSTONE_ENTITIES, empty_records, empty_tombstones
+from app.services.sync.model import REVIEW_FIELDS, SCHEMA, SYNCED_SETTINGS, TOMBSTONE_ENTITIES, empty_records, empty_tombstones, valid_song_key
 
 LWW_KINDS = ("songs", "lyrics", "timing", "playlists", "settings", "profile")
 
@@ -46,18 +46,26 @@ def fold(into: dict, state: dict) -> None:
         for key, rec in (records.get(kind) or {}).items():
             if kind == "settings" and key not in SYNCED_SETTINGS:
                 continue  # a device-only setting in a state file is ignored, whoever wrote it
+            if kind in ("songs", "lyrics", "timing") and not valid_song_key(key):
+                continue  # not a song key of Chorus (they end up in file names): dropped
+            if kind == "playlists" and not all(valid_song_key(k) for k in rec.get("songs") or []):
+                rec = {**rec, "songs": [k for k in rec.get("songs") or [] if valid_song_key(k)]}
             if key not in out or _newer(rec, out[key]):
                 out[key] = copy.deepcopy(rec)
     for key, rec in (records.get("dictionary") or {}).items():
         _fold_dictionary(into["records"]["dictionary"], key, rec)
     games = into["records"]["games"]
     for key, rec in (records.get("games") or {}).items():  # a finished game never changes: the first copy is as good as any
+        if not valid_song_key(rec.get("song_key")):
+            continue
         if key not in games or _canon(rec) > _canon(games[key]):
             games[key] = copy.deepcopy(rec)
     tombstones = state.get("tombstones") or {}
     for entity in TOMBSTONE_ENTITIES:
         out = into["tombstones"][entity]
         for key, at in (tombstones.get(entity) or {}).items():
+            if (entity == "songs" and not valid_song_key(key)) or len(key) > 255:
+                continue
             if key not in out or at > out[key]:
                 out[key] = at
 

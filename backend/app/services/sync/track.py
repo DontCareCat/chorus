@@ -4,13 +4,15 @@
 Sync's own writes (sync.apply, backup restore) set `session.info["sync_no_track"]` and bring their own stamps.
 """
 import json
+import threading
 import uuid
+from contextlib import contextmanager
 
-from sqlalchemy import event, inspect, select
+from sqlalchemy import event, func, inspect, select
 from sqlalchemy.orm import Session
 
-from app.db.models import AppSetting, DictionaryEntry, Lyrics, Playlist, PlaylistSong, Song, SyncTombstone, User
-from app.services.sync.hlc import HLC, clock_for
+from app.db.models import AppSetting, DictionaryEntry, DictionaryExample, Lyrics, LyricsSource, Playlist, PlaylistSong, Song, SyncTombstone, User
+from app.services.sync.hlc import HLC, clock_for, parse_stamp
 from app.services.sync.model import PROFILE_FIELDS, SYNCED_SETTINGS, song_key
 
 DEVICE_ID_SETTING = "sync_device_id"  # in app_settings, but not a RuntimeSettings field: never synced
@@ -33,8 +35,50 @@ def device_id(session: Session) -> str:
     return json.loads(row.value)
 
 
+_seeded: set[str] = set()
+_seed_lock = threading.Lock()
+
+
+def _seed(session: Session, hlc: HLC) -> None:
+    """After a restart the clock knows nothing: it must not issue a stamp below one it issued before (or merged), or a new edit loses to an old one."""
+    with _seed_lock:
+        if hlc.device_id in _seeded:
+            return
+        best = ""
+        for col in (Song.sync_updated_at, Song.sync_timing_at, Lyrics.sync_updated_at, DictionaryEntry.sync_updated_at, Playlist.sync_updated_at, AppSetting.sync_updated_at, User.sync_updated_at, SyncTombstone.deleted_at):
+            top = session.scalar(select(func.max(col)))
+            if top and top > best:
+                try:
+                    parse_stamp(top)
+                    best = top
+                except ValueError:
+                    pass
+        if best:
+            hlc.observe(best)
+        _seeded.add(hlc.device_id)
+
+
 def clock(session: Session) -> HLC:
-    return clock_for(device_id(session))
+    hlc = clock_for(device_id(session))
+    if hlc.device_id not in _seeded:
+        with session.no_autoflush:
+            _seed(session, hlc)
+    return hlc
+
+
+@contextmanager
+def machine_made(session: Session):
+    """Changes made by the app itself (lyrics found by a lookup, a language detected from them) carry no stamp, so they never outrank something a person chose
+    on another device: they are what any device would have found."""
+    before = session.info.get("sync_machine")
+    session.info["sync_machine"] = True
+    try:
+        yield
+    finally:
+        if before is None:
+            session.info.pop("sync_machine", None)
+        else:
+            session.info["sync_machine"] = before
 
 
 def word_key(language: str, word: str) -> str:
@@ -82,7 +126,7 @@ def track_changes(session: Session, _context, _instances) -> None:
     if session.info.get("sync_no_track"):
         return
     new, dirty, deleted = list(session.new), [o for o in session.dirty if session.is_modified(o)], list(session.deleted)
-    if not any(isinstance(o, (Song, Lyrics, DictionaryEntry, Playlist, PlaylistSong, AppSetting, User)) for o in (*new, *dirty, *deleted)):
+    if not any(isinstance(o, (Song, Lyrics, DictionaryEntry, DictionaryExample, Playlist, PlaylistSong, AppSetting, User)) for o in (*new, *dirty, *deleted)):
         return
     session.info["sync_changed"] = True
     with session.no_autoflush:
@@ -101,9 +145,15 @@ def _track(session: Session, new: list, dirty: list, deleted: list) -> None:
     def stamp() -> str:
         return clock(session).now()
 
+    machine = bool(session.info.get("sync_machine"))
+    new_lyrics_songs = {o.song_id for o in new if isinstance(o, Lyrics)} | {o.song.id for o in new if isinstance(o, Lyrics) and o.song is not None and o.song.id is not None}
+
     for o in new:
         if isinstance(o, Lyrics) and o.sync_updated_at is None:
-            _stamp(o, stamp())
+            if not (machine or o.source == LyricsSource.sidecar):  # lyrics found by the app (a lookup, a sidecar file) are not a choice anybody made
+                _stamp(o, stamp())
+        elif isinstance(o, DictionaryExample):
+            _touch_word(session, o, stamp)
         elif isinstance(o, DictionaryEntry) and o.sync_updated_at is None:
             _stamp(o, stamp())
             drop_tombstone(session, "dictionary", word_key(o.language, o.word), o.user_id)
@@ -125,7 +175,11 @@ def _track(session: Session, new: list, dirty: list, deleted: list) -> None:
                     drop_tombstone(session, "songs", song_key(o.content_hash))
                     _stamp(o, stamp())
             if _changed(o, *SONG_FIELDS) and not _changed(o, "sync_updated_at"):
-                _stamp(o, stamp())
+                changed = {f for f in SONG_FIELDS if _changed(o, f)}
+                detected = changed <= {"language", "language_source", "lyrics_offset"} and o.language_source == "detected" and "lyrics_offset" not in changed
+                reset = changed == {"lyrics_offset"} and o.id in new_lyrics_songs  # the offset went back to 0 because other lyrics arrived
+                if not (machine or detected or reset):
+                    _stamp(o, stamp())
             if _changed(o, "lyrics_times_edited") and not _changed(o, "sync_timing_at"):
                 o.sync_timing_at = stamp()
         elif isinstance(o, DictionaryEntry):
@@ -152,8 +206,14 @@ def _track(session: Session, new: list, dirty: list, deleted: list) -> None:
             if _changed(o, *PROFILE_FIELDS) and not _changed(o, "sync_updated_at"):
                 _stamp(o, stamp())
 
+    for o in dirty:
+        if isinstance(o, DictionaryExample) and _changed(o, "sentence", "translation", "audio_start", "audio_end", "song_id"):
+            _touch_word(session, o, stamp)
+
     for o in deleted:
-        if isinstance(o, Song):
+        if isinstance(o, DictionaryExample):
+            _touch_word(session, o, stamp)
+        elif isinstance(o, Song):
             put_tombstone(session, "songs", song_key(o.content_hash), stamp())
         elif isinstance(o, DictionaryEntry) and o.user_id not in gone_users:
             put_tombstone(session, "dictionary", word_key(o.language, o.word), stamp(), o.user_id)
@@ -161,6 +221,13 @@ def _track(session: Session, new: list, dirty: list, deleted: list) -> None:
             put_tombstone(session, "playlists", o.name.lower(), stamp(), o.user_id)
         elif isinstance(o, PlaylistSong):
             _touch_playlist(session, o.playlist_id, stamp)
+
+
+def _touch_word(session: Session, example: DictionaryExample, stamp) -> None:
+    """A word's examples travel with its text: adding or removing one is a change of the word."""
+    entry = example.entry if example.entry is not None else (session.get(DictionaryEntry, example.entry_id) if example.entry_id is not None else None)
+    if entry is not None and entry not in session.deleted and not inspect(entry).attrs.sync_updated_at.history.has_changes():
+        entry.sync_updated_at = stamp()
 
 
 def _touch_playlist(session: Session, playlist_id: int | None, stamp) -> None:

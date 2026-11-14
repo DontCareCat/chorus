@@ -16,7 +16,7 @@ class SyncTombstone(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, default=None)
     entity: Mapped[str] = mapped_column(String(32))  # songs | dictionary | playlists
-    sync_key: Mapped[str] = mapped_column(String(255))
+    sync_key: Mapped[str] = mapped_column(String(255).with_variant(String(255, collation="utf8mb4_bin"), "mysql"))  # binary on MySQL: schon and schön are different keys
     deleted_at: Mapped[str] = mapped_column(String(64))  # hybrid logical clock
 
 
@@ -39,6 +39,8 @@ class SyncState(Base):
     last_sync_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     last_error: Mapped[str | None] = mapped_column(Text, default=None)  # JSON {kind, message, since}
     audio_cellular: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # may audio use mobile data (a phone's setting; kept here for completeness)
+    oauth_kind: Mapped[str] = mapped_column(String(8), default="device", server_default="device")  # which Google client issued the refresh token: device | web
+    legacy_stamped: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # the data from before sync got its first stamps
     audio_upload: Mapped[str | None] = mapped_column(Text, default=None)  # JSON {sha, size, url}: the upload that was interrupted
     audio_error: Mapped[str | None] = mapped_column(String(16), default=None)  # quota
     data_key_enc: Mapped[str | None] = mapped_column(Text, default=None)  # the unwrapped data key, encrypted like the refresh token

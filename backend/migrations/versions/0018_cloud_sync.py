@@ -31,7 +31,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=True),
         sa.Column("entity", sa.String(32), nullable=False),
-        sa.Column("sync_key", sa.String(255), nullable=False),
+        sa.Column("sync_key", sa.String(255).with_variant(sa.String(255, collation="utf8mb4_bin"), "mysql"), nullable=False),  # binary: schon and schön are different keys
         sa.Column("deleted_at", sa.String(64), nullable=False),
         sa.UniqueConstraint("entity", "sync_key", "user_id", name="uq_sync_tombstone"),
     )
@@ -52,6 +52,8 @@ def upgrade() -> None:
         sa.Column("last_sync_at", UTCDateTime(), nullable=True),
         sa.Column("last_error", sa.Text(), nullable=True),  # JSON {kind, message, since}
         sa.Column("audio_cellular", sa.Boolean(), nullable=False, server_default="0"),
+        sa.Column("oauth_kind", sa.String(8), nullable=False, server_default="device"),  # which Google client issued the refresh token: device | web (a token only refreshes with its own client)
+        sa.Column("legacy_stamped", sa.Boolean(), nullable=False, server_default="0"),  # the data from before sync got its first stamps
         sa.Column("audio_upload", sa.Text(), nullable=True),  # JSON {sha, size, url}: the upload that was interrupted, to go on with
         sa.Column("audio_error", sa.String(16), nullable=True),  # quota: Drive is full, uploads stopped
         sa.Column("data_key_enc", sa.Text(), nullable=True),  # the unwrapped data key, encrypted like the refresh token (see services/sync/crypto.py)
@@ -61,6 +63,10 @@ def upgrade() -> None:
         sa.Column("last_backup_at", UTCDateTime(), nullable=True),
         sa.Column("last_backup_hash", sa.String(64), nullable=True),
     )
+
+
+    if op.get_bind().dialect.name == "mysql":  # the word is a casefolded key: utf8mb4_unicode_ci would call schon and schön the same word and break the unique key
+        op.execute("ALTER TABLE dictionary_entries MODIFY word VARCHAR(100) COLLATE utf8mb4_bin NOT NULL")
 
 
 def downgrade() -> None:

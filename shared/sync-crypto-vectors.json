@@ -1,5 +1,5 @@
 {
- "comment": "Encryption of Chorus's cloud files (see app/services/sync/crypto.py for the format). Python and TypeScript tests derive/wrap/encrypt with the given inputs and must reproduce the given outputs, and decrypt them back. n is small here only to keep the tests fast (real files use 32768).",
+ "comment": "Encryption of Chorus's cloud files (see app/services/sync/crypto.py for the format). Python and TypeScript tests derive/wrap/encrypt with the given inputs and must reproduce the given outputs, and decrypt them back. n is small here only to keep the tests fast (new files use 131072 = 2^17, files with 32768 are still read; a reader must refuse n above 2^20, r above 16, p above 16 or 128*n*r above 1 GiB).",
  "keyFile": {
   "password": "correct horse battery",
   "dataKeyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",

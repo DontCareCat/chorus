@@ -9,11 +9,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings as env
 from app.core.errors import AppError
-from app.db.models import SyncState, User
+from app.db.models import AppSetting, DictionaryEntry, Lyrics, LyricsSource, Playlist, Song, SyncState, User
 from app.db.models.types import utcnow
 from app.services.sync import backup as backup_service
 from app.services.sync import audio, crypto, secrets
@@ -22,8 +23,10 @@ from app.services.sync.export import build_state
 from app.services.sync.google import SCOPES, AuthError, Drive, GoogleError, OAuth, Tokens  # noqa: F401
 from app.services.sync.lyrics_fetch import pending_ids
 from app.services.sync.merge import merge_states
-from app.services.sync.model import SCHEMA, is_state
-from app.services.sync.track import device_id
+from app.services.settings import RuntimeSettings
+from app.services.sync.hlc import format_stamp
+from app.services.sync.model import SCHEMA, SYNCED_SETTINGS, is_state
+from app.services.sync.track import clock, device_id
 
 ROOT = "chorus-sync/v1/"
 DEVICE_QUERY = "appProperties has { key='kind' and value='device' }"
@@ -198,7 +201,7 @@ def make_drive(st: SyncState, http=None, **kw) -> Drive:
     token = secrets.decrypt(st.refresh_token_enc or "")
     if not token:
         raise AuthError("Google Drive needs you to sign in again.")
-    return Drive(env.google_drive_base, TokenSource(oauth_client(http), token), http, **kw)
+    return Drive(env.google_drive_base, TokenSource(oauth_client(http, web=st.oauth_kind == "web"), token), http, **kw)  # a refresh token only works with the client that issued it
 
 
 # ---------- errors for the status line ----------
@@ -220,6 +223,43 @@ def error_of(st: SyncState | None, now: datetime | None = None) -> dict | None:
     if e["kind"] == "unreachable" and (now or utcnow()) - datetime.fromisoformat(e["since"]) < UNREACHABLE_AFTER:
         return None
     return {"kind": e["kind"], "message": e["message"]}
+
+
+def stamp_legacy(session: Session, user: User) -> None:
+    """Once, before the first round: what a person made before sync existed has no stamp, and would lose to any stamped edit of another device. Words,
+    playlists, uploaded lyrics, timing edits, manual languages and offsets get the time they were made; settings and profile fields that differ from the
+    defaults are stamped now (nobody knows when they were chosen). Everything else (what the app found by itself) stays the oldest thing there is."""
+    st = ensure_state(session, user)
+    if st.legacy_stamped:
+        return
+    dev = device_id(session)
+    now = clock(session).now()
+
+    def at(dt: datetime | None) -> str:
+        return format_stamp(int(dt.timestamp() * 1000), 0, dev) if dt else now
+
+    session.info["sync_no_track"] = True
+    try:
+        for e in session.scalars(select(DictionaryEntry).where(DictionaryEntry.user_id == user.id, DictionaryEntry.sync_updated_at.is_(None))):
+            e.sync_updated_at = at(e.added_at)
+        for p in session.scalars(select(Playlist).where(Playlist.user_id == user.id, Playlist.sync_updated_at.is_(None))):
+            p.sync_updated_at = at(p.updated_at)
+        for r in session.scalars(select(Lyrics).where(Lyrics.sync_updated_at.is_(None), Lyrics.source == LyricsSource.upload)):
+            r.sync_updated_at = at(r.created_at)
+        for s in session.scalars(select(Song)):
+            if s.lyrics_times_edited is not None and s.sync_timing_at is None:
+                s.sync_timing_at = at(s.lyrics_times_edited_at or s.created_at)
+            if s.sync_updated_at is None and (s.language_source == "manual" or s.lyrics_offset):
+                s.sync_updated_at = at(s.created_at)
+        for row in session.scalars(select(AppSetting).where(AppSetting.key.in_(SYNCED_SETTINGS), AppSetting.sync_updated_at.is_(None))):
+            if row.value != json.dumps(RuntimeSettings.model_fields[row.key].get_default(call_default_factory=True)):
+                row.sync_updated_at = now
+        if user.sync_updated_at is None and (user.daily_card_limit != 0 or user.translation_language != "en" or user.dictionary_mode != "auto"):
+            user.sync_updated_at = now
+        st.legacy_stamped = True
+        session.commit()
+    finally:
+        session.info.pop("sync_no_track", None)
 
 
 # ---------- the round ----------
@@ -245,7 +285,9 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
     if check_key(session, user, drive) != "ready":
         out.needs_password = st.key_state
         return out
+    stamp_legacy(session, user)
     local = build_state(session, user, st.device_name, {"googleEmail": st.google_email})
+    session.commit()  # nothing is left pending (the device id may have been made): no write lock is held while the network is used
     pulled_marks = json.loads(st.last_pull or "{}")
     files = drive.list(DEVICE_QUERY)
     remotes: list[dict] = []
@@ -284,6 +326,7 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
             out.lyrics_filled = fetch_lyrics(session, ids)
     st = ensure_state(session, user)
     st.last_pull = json.dumps(marks)
+    session.commit()  # (before the upload: SQLite would otherwise keep its write lock for the whole of it)
 
     new = build_state(session, user, st.device_name, {"googleEmail": st.google_email})
     h = state_hash(new)

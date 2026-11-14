@@ -1,6 +1,7 @@
 import html
 import ipaddress
 import json
+import threading
 import time
 from secrets import token_urlsafe
 
@@ -24,6 +25,7 @@ router = APIRouter(prefix="/api/sync", tags=["sync"], dependencies=[Depends(curr
 _flows: dict[int, dict] = {}  # device-code sign-ins under way, by Chorus account (in memory: a restart just starts the sign-in again)
 _popups: dict[str, dict] = {}  # popup sign-ins under way, by the `state` Google sends back
 POPUP_MINUTES = 10
+_lock = threading.Lock()  # the sign-in dicts are touched by several request threads at once
 
 
 class SyncSettingsIn(BaseModel):
@@ -101,9 +103,10 @@ def _google_error(e: GoogleError) -> AppError:
 
 def _pending_popup(user_id: int) -> bool:
     now = time.monotonic()
-    for k in [k for k, v in _popups.items() if v["expires"] < now]:
-        del _popups[k]
-    return any(v["user_id"] == user_id for v in _popups.values())
+    with _lock:
+        for k in [k for k, v in _popups.items() if v["expires"] < now]:
+            del _popups[k]
+        return any(v["user_id"] == user_id for v in _popups.values())
 
 
 def _status(session: Session, user: User, runner: SyncRunner, request: Request | None = None) -> dict:
@@ -135,7 +138,8 @@ def _status(session: Session, user: User, runner: SyncRunner, request: Request |
 
 
 def _flow_view(user_id: int) -> dict | None:
-    f = _flows.get(user_id)
+    with _lock:
+        f = dict(_flows[user_id]) if user_id in _flows else None
     if f is None or time.monotonic() > f["expires"]:
         return None
     return {"user_code": f["user_code"], "verification_url": f["verification_url"], "expires_in": int(f["expires"] - time.monotonic())}
@@ -157,10 +161,11 @@ def connect(user: User = Depends(current_user), http: httpx.Client = Depends(get
         code: DeviceCode = cloud.oauth_client(http).start()
     except GoogleError as e:
         raise _google_error(e)
-    _flows[user.id] = {
-        "device_code": code.device_code, "user_code": code.user_code, "verification_url": code.verification_url, "interval": code.interval,
-        "next_poll": time.monotonic() + code.interval, "expires": time.monotonic() + code.expires_in,
-    }
+    with _lock:
+        _flows[user.id] = {
+            "device_code": code.device_code, "user_code": code.user_code, "verification_url": code.verification_url, "interval": code.interval,
+            "next_poll": time.monotonic() + code.interval, "expires": time.monotonic() + code.expires_in,
+        }
     return _flow_view(user.id)
 
 
@@ -172,43 +177,50 @@ def poll(
     """One look at whether the person has approved: pending | connected | expired | denied. The caller asks every few seconds; Google's own
     interval (and its "slow down") is kept here, so asking more often does no harm."""
     _need_available()
-    f = _flows.get(user.id)
-    if f is None:
-        return {"status": "none"}
     now = time.monotonic()
-    if now > f["expires"]:
-        _flows.pop(user.id, None)
-        return {"status": "expired"}
-    if now < f["next_poll"]:
-        return {"status": "pending"}
-    f["next_poll"] = now + f["interval"]
+    with _lock:
+        f = _flows.get(user.id)
+        if f is None:
+            return {"status": "none"}
+        if now > f["expires"]:
+            _flows.pop(user.id, None)
+            return {"status": "expired"}
+        if now < f["next_poll"]:
+            return {"status": "pending"}
+        f["next_poll"] = now + f["interval"]
+        device_code = f["device_code"]
     try:
-        tokens = cloud.oauth_client(http).poll(f["device_code"])
+        tokens = cloud.oauth_client(http).poll(device_code)
     except FlowPending:
         return {"status": "pending"}
     except FlowSlowDown:
-        f["interval"] += 5
-        f["next_poll"] = now + f["interval"]
+        with _lock:
+            if user.id in _flows:
+                _flows[user.id]["interval"] += 5
+                _flows[user.id]["next_poll"] = now + _flows[user.id]["interval"]
         return {"status": "pending"}
     except FlowExpired:
-        _flows.pop(user.id, None)
+        with _lock:
+            _flows.pop(user.id, None)
         return {"status": "expired"}
     except FlowDenied:
-        _flows.pop(user.id, None)
+        with _lock:
+            _flows.pop(user.id, None)
         return {"status": "denied"}
     except GoogleError as e:
         raise _google_error(e)
-    _flows.pop(user.id, None)
-    return _connected(session, user, tokens, runner, http)
+    with _lock:
+        _flows.pop(user.id, None)
+    return _connected(session, user, tokens, runner, http, "device")
 
 
-def _connected(session: Session, user: User, tokens, runner: SyncRunner, http: httpx.Client) -> dict:
+def _connected(session: Session, user: User, tokens, runner: SyncRunner, http: httpx.Client, kind: str) -> dict:
     """Google said yes (either way): keep the refresh token, find out where the sync password stands, and start syncing once it is settled."""
     if not tokens.refresh_token:
         raise AppError("sync_no_refresh_token", "Google did not allow Chorus to stay connected. Try again.", 502)
     first = not cloud.connected(cloud.get_state(session, user))
     st = cloud.ensure_state(session, user)
-    st.refresh_token_enc, st.google_email, st.last_error = secrets.encrypt(tokens.refresh_token), tokens.email, None
+    st.refresh_token_enc, st.google_email, st.last_error, st.oauth_kind = secrets.encrypt(tokens.refresh_token), tokens.email, None, kind
     if first:
         st.enabled, st.backups_enabled = True, True
         st.key_state = "check"
@@ -231,9 +243,10 @@ def oauth_start(request: Request, user: User = Depends(current_user)):
         raise AppError("popup_unavailable", "Signing in with a popup does not work at this address. Use the code instead.", 409)
     verifier, challenge = OAuth.new_pkce()
     state = token_urlsafe(24)
-    for k in [k for k, v in _popups.items() if v["user_id"] == user.id]:
-        del _popups[k]
-    _popups[state] = {"user_id": user.id, "verifier": verifier, "redirect_uri": redirect_uri(request), "expires": time.monotonic() + POPUP_MINUTES * 60}
+    with _lock:
+        for k in [k for k, v in _popups.items() if v["user_id"] == user.id]:
+            del _popups[k]
+        _popups[state] = {"user_id": user.id, "verifier": verifier, "redirect_uri": redirect_uri(request), "expires": time.monotonic() + POPUP_MINUTES * 60}
     return {"url": cloud.oauth_client(None, web=True).auth_url(env.google_auth_base, redirect_uri(request), state, challenge)}
 
 
@@ -249,9 +262,13 @@ def _popup_page(kind: str, text: str) -> HTMLResponse:
 @router.get("/oauth/callback")
 def oauth_callback(
     state: str = "", code: str = "", error: str = "", session: Session = Depends(get_session), http: httpx.Client = Depends(get_google_http),
-    runner: SyncRunner = Depends(get_sync_runner),
+    runner: SyncRunner = Depends(get_sync_runner), me: User = Depends(current_user),
 ):
-    flow = _popups.pop(state, None)
+    with _lock:
+        flow = _popups.get(state)
+        if flow is not None and flow["user_id"] != me.id:
+            return _popup_page("error", "This sign-in was started by somebody else. Close this window.")  # the state is not used up: it still belongs to the person who started it
+        flow = _popups.pop(state, None)
     if flow is None or flow["expires"] < time.monotonic():
         return _popup_page("expired", "This sign-in has expired. Close this window and try again.")
     if error or not code:
@@ -259,7 +276,7 @@ def oauth_callback(
     user = session.get(User, flow["user_id"])
     try:
         tokens = cloud.oauth_client(http, web=True).exchange(code, flow["redirect_uri"], flow["verifier"])
-        _connected(session, user, tokens, runner, http)
+        _connected(session, user, tokens, runner, http, "web")
     except (GoogleError, AppError):
         return _popup_page("error", "Google Drive could not be connected. You can close this window and try again.")
     return _popup_page("connected", "Google Drive is connected. You can close this window.")
@@ -267,9 +284,10 @@ def oauth_callback(
 
 @router.post("/connect/cancel")
 def cancel(user: User = Depends(current_user)):
-    _flows.pop(user.id, None)
-    for k in [k for k, v in _popups.items() if v["user_id"] == user.id]:
-        del _popups[k]
+    with _lock:
+        _flows.pop(user.id, None)
+        for k in [k for k, v in _popups.items() if v["user_id"] == user.id]:
+            del _popups[k]
     return {"ok": True}
 
 
@@ -283,7 +301,7 @@ def disconnect(
     if st is not None and st.refresh_token_enc:
         token = secrets.decrypt(st.refresh_token_enc)
         if token and available():
-            cloud.oauth_client(http, web=bool(env.google_web_client_id and not env.google_client_id)).revoke(token)
+            cloud.oauth_client(http, web=st.oauth_kind == "web").revoke(token)
     if st is not None:
         st.refresh_token_enc, st.google_email, st.enabled, st.last_pull, st.last_push_hash, st.last_error, st.last_sync_at = None, None, False, None, None, None, None
         st.data_key_enc, st.key_id, st.key_state = None, None, "check"

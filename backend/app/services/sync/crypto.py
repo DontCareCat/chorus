@@ -4,7 +4,7 @@ so the phone app reads and writes the same bytes.
 
 key.json (plain JSON, `chorus-sync/v1/key.json` in appDataFolder):
     {"format": "chorus-key", "version": 1, "keyId": "<16 hex>",
-     "kdf": {"name": "scrypt", "n": 32768, "r": 8, "p": 1, "salt": "<base64, 16 bytes>"},
+     "kdf": {"name": "scrypt", "n": 131072, "r": 8, "p": 1, "salt": "<base64, 16 bytes>"},
      "wrap": {"alg": "AES-256-GCM", "nonce": "<base64, 12 bytes>", "ciphertext": "<base64: data key (32 bytes) + 16-byte tag>"}}
     kek = scrypt(password as UTF-8 NFC, salt, n, r, p, length 32); ciphertext = AES-256-GCM(kek, nonce, data key, aad = "chorus-key:v1:" + keyId)
 
@@ -26,7 +26,8 @@ KEY_FILE = "chorus-sync/v1/key.json"
 KEY_FORMAT = "chorus-key"
 MAGIC = b"CHSY"
 VERSION = 1
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 32768, 8, 1
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 131072, 8, 1  # 2^17 (128 MiB); files written with 2^15 are still read
+MAX_N, MAX_R, MAX_P, MAX_MEMORY = 2**20, 16, 16, 1024 * 1024 * 1024  # what a key file may ask for: a file from Drive must not be able to exhaust the server
 MIN_PASSWORD = 8
 
 
@@ -79,7 +80,10 @@ def unwrap(doc: dict, password: str) -> bytes:
         if doc["format"] != KEY_FORMAT or doc["version"] != VERSION or doc["kdf"]["name"] != "scrypt" or doc["wrap"]["alg"] != "AES-256-GCM":
             raise BadFile("This cloud copy was made by a newer version of Chorus.")
         k = doc["kdf"]
-        kek = derive(password, _unb64(k["salt"]), int(k["n"]), int(k["r"]), int(k["p"]))
+        n, r, p = int(k["n"]), int(k["r"]), int(k["p"])
+        if n < 2 or n & (n - 1) or n > MAX_N or not 1 <= r <= MAX_R or not 1 <= p <= MAX_P or 128 * n * r > MAX_MEMORY:
+            raise BadFile("The key file in Drive asks for more work than Chorus allows.")
+        kek = derive(password, _unb64(k["salt"]), n, r, p)
         return AESGCM(kek).decrypt(_unb64(doc["wrap"]["nonce"]), _unb64(doc["wrap"]["ciphertext"]), f"chorus-key:v1:{doc['keyId']}".encode())
     except InvalidTag as e:
         raise WrongPassword from e

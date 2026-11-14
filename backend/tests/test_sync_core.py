@@ -136,3 +136,19 @@ def test_encrypted_files_refuse_tampering_other_keys_and_junk():
     newer = blob[:4] + bytes([2]) + blob[5:]
     with pytest.raises(crypto.BadFile):
         crypto.key_id_of(newer)
+
+
+def test_the_default_cost_is_2_to_the_17th_and_old_2_to_the_15th_files_still_open():
+    assert crypto.SCRYPT_N == 2**17
+    doc, key = crypto.new_key("old password", n=2**15)  # a file written before the default was raised
+    assert doc["kdf"]["n"] == 2**15 and crypto.unwrap(doc, "old password") == key
+    new_doc, new_key = crypto.new_key("new password")
+    assert new_doc["kdf"]["n"] == 2**17 and crypto.unwrap(new_doc, "new password") == new_key
+
+
+@pytest.mark.parametrize("kdf", [{"n": 2**30}, {"n": 3 * 2**10}, {"n": 2**17, "r": 1000}, {"n": 2**17, "p": 1000}, {"n": 2**20, "r": 16}, {"n": 1}, {"n": 2**15, "r": 0}])
+def test_a_key_file_cannot_ask_for_unreasonable_work(kdf):
+    doc, _ = crypto.new_key("password 123", n=1024)
+    doc["kdf"] = {**doc["kdf"], **kdf}
+    with pytest.raises(crypto.BadFile):  # refused before any work is done (a huge scrypt would take the server down)
+        crypto.unwrap(doc, "password 123")

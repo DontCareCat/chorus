@@ -112,11 +112,11 @@ def _upload(drive: Drive, st: SyncState, session: Session, song: Song, folder_id
         session.commit()
     step(offset)
     with path.open("rb") as f:
-        f.seek(offset)
         while offset < size:
+            f.seek(offset)
             piece = f.read(CHUNK)
-            drive.resumable_put(url, offset, piece, size)
-            offset += len(piece)
+            got = drive.resumable_put(url, offset, piece, size)
+            offset = size if isinstance(got, dict) else got  # Drive says how much it kept (it may be less than was sent): the next piece starts there
             step(offset)
     st.audio_upload = None
     session.commit()

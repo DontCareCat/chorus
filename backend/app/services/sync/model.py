@@ -8,6 +8,7 @@ Every record except a game carries `updated_at`, a clock stamp (hlc.py). Sync ke
 songs `audio:<sha256>` / `youtube:<id>`; lyrics and timing: the song's key; games: public_id; dictionary `<language>:<word>`;
 playlists: the lower-cased name; settings: the setting's key; profile: `me`.
 """
+import re
 from datetime import datetime, timezone
 
 FORMAT = "chorus-sync"
@@ -27,6 +28,14 @@ SYNCED_SETTINGS = (
 PROFILE_FIELDS = ("display_name", "daily_card_limit", "translation_language", "dictionary_mode")
 PROFILE_KEY = "me"
 REVIEW_FIELDS = ("due_at", "interval_seconds", "reps", "lapses", "introduced_at", "last_reviewed_at")
+
+
+SONG_KEY = re.compile(r"^(audio:[0-9a-f]{64}|youtube:[A-Za-z0-9_-]{11})$")
+
+
+def valid_song_key(key: object) -> bool:
+    """A song key is `audio:` + 64 hex digits or `youtube:` + the 11-character video id: anything else is not from a Chorus (it ends up in file names and columns)."""
+    return isinstance(key, str) and SONG_KEY.match(key) is not None
 
 
 def song_key(content_hash: str) -> str:

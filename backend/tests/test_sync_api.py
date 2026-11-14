@@ -376,3 +376,63 @@ def test_switching_audio_on_starts_a_round_at_once_and_off_stops(drive_api):
     uid = api.get("/api/auth/me").json()["user"]["id"]
     assert uid in api.runner.due  # a round (and the audio pass after it) is asked for
     assert api.put("/api/sync/settings", json={"audio_enabled": False}).json()["audio_enabled"] is False
+
+
+def test_a_popup_token_refreshes_with_the_web_client_and_a_device_token_with_the_other(drive_api, monkeypatch):
+    api = drive_api
+    monkeypatch.setattr(env, "google_web_client_id", "web-id")
+    monkeypatch.setattr(env, "google_web_client_secret", "web-secret")
+    assert '"connected"' in popup(api).text
+    assert set(api.fake.refresh_tokens.values()) == {"web-id"}  # the pop-up's token belongs to the Web client
+    key_set(api)
+    api.runner.tick()
+    s = api.get("/api/sync/status", headers=HOST).json()
+    assert s["state"] == "synced" and s["error_message"] is None  # the round refreshed it with the Web client, not the device client
+    assert api.fake.named("chorus-sync/v1/devices/")
+    # a device-code sign-in (the other client) on the same account afterwards works as well
+    api.post("/api/sync/disconnect")
+    connect(api)
+    poll_until_connected(api)
+    assert "cid" in set(api.fake.refresh_tokens.values())
+    api.post("/api/sync/key/enter", json={"password": "a long enough password"})
+    api.runner.tick()
+    assert api.get("/api/sync/status").json()["state"] == "synced"
+    # and disconnecting revokes with the client that issued the token
+    api.post("/api/sync/disconnect")
+    assert api.fake.revoked and "cid" not in set(api.fake.refresh_tokens.values())
+
+
+def test_the_fake_refuses_a_refresh_with_another_clients_id(drive_api):
+    from app.services.sync import google
+    from tests.fake_drive import FakeGoogle
+
+    fake = FakeGoogle()
+    code = google.OAuth("https://o.test", "device-client", "s", fake.client()).start()
+    fake.approve_after = 0
+    tok = google.OAuth("https://o.test", "device-client", "s", fake.client()).poll(code.device_code)
+    google.OAuth("https://o.test", "device-client", "s", fake.client()).refresh(tok.refresh_token)
+    import pytest as _pytest
+
+    with _pytest.raises(google.AuthError):
+        google.OAuth("https://o.test", "web-client", "s", fake.client()).refresh(tok.refresh_token)
+
+
+def test_the_popup_callback_only_works_for_the_account_that_started_it(drive_api, monkeypatch):
+    from urllib.parse import urlparse
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    api = drive_api
+    monkeypatch.setattr(env, "google_web_client_id", "web-id")
+    start = api.post("/api/sync/oauth/start", headers=HOST).json()["url"]
+    status, headers, _ = api.fake.handle("GET", start, {}, b"")
+    back = urlparse(headers["Location"])
+    stranger = TestClient(app)  # another browser: it has no session (the guest), or another account's
+    r = stranger.get(f"{back.path}?{back.query}", headers=HOST)
+    assert "somebody else" in r.text and '"connected"' not in r.text
+    assert not api.get("/api/sync/status", headers=HOST).json()["connected"]
+    assert api.get("/api/sync/status", headers=HOST).json()["oauth_pending"] is True  # the person who started it can still finish it
+    r = api.get(f"{back.path}?{back.query}", headers=HOST)
+    assert '"connected"' in r.text and api.get("/api/sync/status", headers=HOST).json()["connected"]

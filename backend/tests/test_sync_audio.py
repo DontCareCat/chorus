@@ -269,3 +269,13 @@ def drive_api_audio(api, session, tmp_path, monkeypatch):
     api.fake, api.runner = fake, runner
     connected_and_keyed(api)
     return api
+
+
+def test_a_piece_drive_only_partly_kept_is_sent_again_from_where_drive_says(world, tmp_path, monkeypatch):
+    fake, a, _ = world
+    enable(fake, a, "A")
+    song = add_song(a, tmp_path, 1, "Half", seconds=1.0)
+    monkeypatch.setattr(audio, "CHUNK", 4000)
+    fake.short_accept = True  # every answer says "Range: bytes=0-N" with less than was sent (the fake refuses a piece that does not start at that offset)
+    res = audio.sync_audio(a.session, a.user, drive_of(fake, a))
+    assert res.uploaded == 1 and remote(fake)[0]["content"] == Path(song.file_path).read_bytes()

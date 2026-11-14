@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AppSetting, DictionaryEntry, Game, Lyrics, LyricsSource, Playlist, PlaylistSong, Song, SongSource, SyncTombstone, User
-from app.services.sync.hlc import EPOCH
+from app.services.sync.hlc import EPOCH, LEGACY_DELETION
 from app.services.sync.model import PROFILE_FIELDS, PROFILE_KEY, REVIEW_FIELDS, SYNCED_SETTINGS, iso, new_state, song_key
 from app.services.sync.track import device_id, word_key
 
@@ -89,6 +89,8 @@ def build_records(session: Session, user: User, with_lines: bool = False) -> tup
     out["profile"][PROFILE_KEY] = {"updated_at": stamp_of(user.sync_updated_at), **{f: getattr(user, f) for f in PROFILE_FIELDS}}
 
     tombstones: dict = {"songs": {}, "dictionary": {}, "playlists": {}}
+    for s in session.scalars(select(Song).where(Song.removed.is_(True))):  # hidden before sync existed: no tombstone was written then, the deletion is still a deletion
+        tombstones["songs"][song_key(s.content_hash)] = LEGACY_DELETION
     for t in session.scalars(select(SyncTombstone).where((SyncTombstone.user_id == user.id) | SyncTombstone.user_id.is_(None))):
         tombstones[t.entity][t.sync_key] = t.deleted_at
     return out, tombstones

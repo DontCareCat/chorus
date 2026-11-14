@@ -10,9 +10,16 @@ from app.services.lyrics.normalizer import normalize
 from app.services.settings import load_settings
 
 
+def _is_choice(session: Session, row: Lyrics) -> bool:
+    """Is this the lyrics the song has settled on (the newest choice)? An older placeholder (a choice that has since been replaced) is never fetched or switched on."""
+    from app.services.sync.export import lyrics_choice
+
+    return lyrics_choice(list(session.scalars(select(Lyrics).where(Lyrics.song_id == row.song_id)))).id == row.id
+
+
 def pending_ids(session: Session) -> list[int]:
-    """LRCLIB lyrics that were chosen (here or on another device) but have no lines yet."""
-    return [r.id for r in session.scalars(select(Lyrics).where(Lyrics.source == LyricsSource.lrclib)) if not r.lines]
+    """LRCLIB lyrics that were chosen (here or on another device) but have no lines yet: only the song's current choice counts."""
+    return [r.id for r in session.scalars(select(Lyrics).where(Lyrics.source == LyricsSource.lrclib)) if not r.lines and _is_choice(session, r)]
 
 
 def fill_lyrics(session: Session, client: LrclibClient, ids: list[int]) -> int:
@@ -27,8 +34,9 @@ def fill_lyrics(session: Session, client: LrclibClient, ids: list[int]) -> int:
     try:
         for lyrics_id in ids:
             row = session.get(Lyrics, lyrics_id)
-            if row is None or row.lines or not (row.external_id or "").isdigit():
+            if row is None or row.lines or not (row.external_id or "").isdigit() or not _is_choice(session, row):
                 continue
+            session.commit()  # nothing pending while LRCLIB is asked
             try:
                 cand = lrclib.get_by_id(int(row.external_id))
             except LrclibUnavailable:
@@ -43,7 +51,7 @@ def fill_lyrics(session: Session, client: LrclibClient, ids: list[int]) -> int:
                 other.is_active = other is row
             row.song.lyrics_status = LyricsStatus.found
             done += 1
-        session.commit()
+            session.commit()  # row by row
     finally:
         session.info.pop("sync_no_track", None)
     return done
