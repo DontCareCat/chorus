@@ -13,8 +13,6 @@ import re
 import threading
 from urllib.parse import parse_qs, urlparse
 
-import httpx
-
 EMAIL = "ye@example.test"
 
 
@@ -69,7 +67,9 @@ class FakeGoogle:
                 return self._oauth(method, u, body)
             return self._drive(method, u, {k.lower(): v for k, v in headers.items()}, body)
 
-    def transport(self) -> httpx.MockTransport:
+    def transport(self) -> "httpx.MockTransport":
+        import httpx  # (only the tests need it: the browser checks run this file with a plain python3)
+
         def handler(request: httpx.Request) -> httpx.Response:
             if self.offline:
                 raise httpx.ConnectError("offline", request=request)
@@ -78,7 +78,9 @@ class FakeGoogle:
 
         return httpx.MockTransport(handler)
 
-    def client(self) -> httpx.Client:
+    def client(self) -> "httpx.Client":
+        import httpx
+
         return httpx.Client(transport=self.transport())
 
     # ----- OAuth

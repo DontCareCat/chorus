@@ -8,6 +8,7 @@ type Say = (kind: "ok" | "error", text: string) => void;
 
 const FAST = 2000; // while a round runs
 const SLOW = 20_000; // otherwise: the background thread may have finished a round
+const WATCH_MS = 20_000;
 const POLL = 3000; // the person's approval at google.com/device
 
 /** The Sync section's state: the status from the server (kept fresh while something is going on), the device sign-in under way and its countdown. Nothing here waits on Google: the server does that in the background. */
@@ -35,7 +36,14 @@ export function useSync(say: Say) {
   useEffect(() => { void reload(); }, [reload]);
 
   const flowing = !!status?.flow;
-  const busy = status?.state === "syncing";
+  const [watching, setWatching] = useState(false);
+  const watch = useCallback(() => setWatching(true), []); // something was just asked of the server: look closely for a while
+  useEffect(() => {
+    if (!watching) return;
+    const id = setTimeout(() => setWatching(false), WATCH_MS);
+    return () => clearTimeout(id);
+  }, [watching]);
+  const busy = status?.state === "syncing" || watching;
   useEffect(() => {
     const id = setInterval(() => void reload(), busy ? FAST : SLOW);
     return () => clearInterval(id);
@@ -81,5 +89,5 @@ export function useSync(say: Say) {
   const secondsLeft = deadline === null ? 0 : Math.max(0, (deadline - now.getTime()) / 1000);
   // a code that has run out is as good as an expired one, even before the server says so
   const ended: FlowEnd = flowEnd ?? (flowing && deadline !== null && secondsLeft <= 0 ? "expired" : null);
-  return { status, failed, now, reload, setStatus, connect, cancel, flowEnd: ended, secondsLeft };
+  return { status, failed, now, reload, setStatus, watch, connect, cancel, flowEnd: ended, secondsLeft };
 }

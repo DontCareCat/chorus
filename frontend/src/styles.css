@@ -1498,7 +1498,7 @@ button.queue-bar-face { cursor: pointer; }
 .srow[data-kind="folders"] .folder-list li { padding: 8px 0; }
 .srow[data-kind="folders"] .srow-field { margin-top: 0; }
 .settings-body .segmented { background: var(--surface-2); }
-.settings-layout[data-phone] .srow:not([data-kind="switch"], [data-kind="account"], [data-kind="users"], [data-kind="folders"]) > :not(.srow-text) { grid-column: 1 / -1; justify-self: start; }
+.settings-layout[data-phone] .srow:not([data-kind="switch"], [data-kind="account"], [data-kind="users"], [data-kind="folders"], [data-kind="status"], [data-kind="progress"], [data-kind="devices"], [data-kind="quota"], [data-kind="code"]) > :not(.srow-text) { grid-column: 1 / -1; justify-self: start; }
 .settings-layout[data-phone] .srow[data-kind="choice"] > .srow-control, .settings-layout[data-phone] .srow[data-kind="text"] > .srow-field { justify-self: stretch; }
 .settings-layout[data-phone] .srow-actions { justify-content: flex-start; }
 .settings-layout[data-phone] .srow[data-kind="switch"] { align-items: start; }

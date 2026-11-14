@@ -265,7 +265,7 @@ export function SyncSection({ admin, say }: { admin: boolean; say: Say }) {
   }
   const line = status.connected ? statusLine(status, s.now) : null;
   const doSync = async () => {
-    try { s.setStatus(await api.syncNow()); } catch (e) { say("error", msg(e)); }
+    try { s.setStatus(await api.syncNow()); s.watch(); } catch (e) { say("error", msg(e)); }
   };
   const disconnect = async () => {
     if (!(await confirm({ title: t.disconnectConfirm, body: t.disconnectBody, action: t.disconnect }))) return;
