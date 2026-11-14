@@ -50,6 +50,19 @@ import lyricsIcon from "@material-symbols/svg-400/outlined/lyrics.svg?raw";
 import libraryMusic from "@material-symbols/svg-400/outlined/library_music.svg?raw";
 import contentPaste from "@material-symbols/svg-400/outlined/content_paste.svg?raw";
 
+import cloudSvg from "@material-symbols/svg-400/outlined/cloud.svg?raw";
+import cloudOffSvg from "@material-symbols/svg-400/outlined/cloud_off.svg?raw";
+import checkCircleSvg from "@material-symbols/svg-400/outlined/check_circle.svg?raw";
+import copySvg from "@material-symbols/svg-400/outlined/content_copy.svg?raw";
+import externalSvg from "@material-symbols/svg-400/outlined/open_in_new.svg?raw";
+import serverSvg from "@material-symbols/svg-400/outlined/dns.svg?raw";
+import phoneSvg from "@material-symbols/svg-400/outlined/mobile_2.svg?raw";
+import tabletSvg from "@material-symbols/svg-400/outlined/tablet_android.svg?raw";
+import shieldSvg from "@material-symbols/svg-400/outlined/shield.svg?raw";
+import personSvg from "@material-symbols/svg-400/outlined/person.svg?raw";
+import uploadSvg from "@material-symbols/svg-400/outlined/upload.svg?raw";
+import computerSvg from "@material-symbols/svg-400/outlined/computer.svg?raw";
+
 const pathOf = (svg: string): string => /<path d="([^"]+)"/.exec(svg)?.[1] ?? "";
 
 const PATHS = {
@@ -103,6 +116,18 @@ const PATHS = {
   moveAll: pathOf(swapHoriz),
   restore: pathOf(historyIcon),
   ripple: pathOf(lowPriority),
+  cloud: pathOf(cloudSvg),
+  cloudOff: pathOf(cloudOffSvg),
+  checkCircle: pathOf(checkCircleSvg),
+  copy: pathOf(copySvg),
+  external: pathOf(externalSvg),
+  server: pathOf(serverSvg),
+  phone: pathOf(phoneSvg),
+  tablet: pathOf(tabletSvg),
+  shield: pathOf(shieldSvg),
+  person: pathOf(personSvg),
+  upload: pathOf(uploadSvg),
+  computer: pathOf(computerSvg),
 } as const;
 
 export type IconName = keyof typeof PATHS;

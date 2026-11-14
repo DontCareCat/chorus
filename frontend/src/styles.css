@@ -40,6 +40,8 @@
   --r-card: 20px;
   --r-tile: 10px;
   --r-input: 10px;
+  --g-avatar-bg: oklch(0.86 0.07 250);
+  --g-avatar-fg: oklch(0.35 0.09 250); /* the Google account's picture fallback: blue on purpose, so it is not taken for the yellow Chorus avatar */
 }
 
 [data-theme="dark"] {
@@ -63,6 +65,8 @@
   --warn: oklch(0.85 0.16 90);
   --disabled-bg: oklch(0.25 0.005 95);
   --disabled-fg: oklch(0.48 0.008 95);
+  --g-avatar-bg: oklch(0.38 0.07 250);
+  --g-avatar-fg: oklch(0.88 0.06 250);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -87,6 +91,8 @@
     --warn: oklch(0.85 0.16 90);
     --disabled-bg: oklch(0.25 0.005 95);
     --disabled-fg: oklch(0.48 0.008 95);
+    --g-avatar-bg: oklch(0.38 0.07 250);
+    --g-avatar-fg: oklch(0.88 0.06 250);
   }
 }
 
@@ -1780,3 +1786,68 @@ button.queue-bar-face { cursor: pointer; }
 .tm[data-kind="wide"] .tm-toast { bottom: 92px; }
 .tm-yt-wide { display: none; }
 @media (prefers-reduced-motion: reduce) { .tm-nud:active, .tm-set:active { transform: none; } }
+
+/* ---- Sync (design guide section 27) ---- */
+.scard-sub { font-size: 14px; font-weight: 600; color: var(--text-2); margin: 20px 4px 8px; }
+.drive-tile, .g-avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.drive-tile { background: var(--surface-2); color: var(--text-2); font-size: 22px; }
+.g-avatar { background: var(--g-avatar-bg); color: var(--g-avatar-fg); font-weight: 700; font-size: 20px; }
+.email { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow[data-kind="connect"] { padding-top: 0; border-top: none; grid-template-columns: minmax(0, 1fr); }
+.srow[data-kind="connect"] .srow-actions { justify-content: flex-start; padding-left: 60px; }
+.srow[data-kind="connect"] .srow-help { padding-left: 60px; }
+.srow[data-kind="status"] { grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 12px; }
+.sico { display: grid; place-items: center; width: 20px; height: 20px; align-self: start; margin-top: 1px; font-size: 20px; }
+.sico[data-s="ok"] { color: var(--correct); }
+.sico[data-s="busy"] { color: var(--accent); }
+.sico[data-s="off"] { color: var(--text-3); }
+.sico[data-s="warn"] { color: var(--warn); }
+.sico[data-s="error"] { color: var(--wrong); }
+.sico .spinning { display: grid; animation: sync-spin 1s linear infinite; }
+@keyframes sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sico .spinning { animation-duration: 3s; } }
+.srow .steps { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; align-items: center; font-size: 16px; }
+.stepn { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; font-weight: 800; font-size: 13px; color: var(--text-2); }
+.lnk { color: var(--text); font-weight: 700; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.ext { color: var(--text-3); display: inline-block; vertical-align: -3px; font-size: 16px; }
+.devcode { grid-column: 1 / -1; margin-left: 36px; max-width: 420px; height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 20px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.devcode .code { flex: 1; min-width: 0; font-weight: 800; font-size: 28px; line-height: 1; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.devcode .btn { gap: 6px; }
+.devs { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }
+.devs li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line); }
+.dev-ico { color: var(--text-2); display: grid; font-size: 22px; }
+.srow[data-kind="progress"] .count { font-weight: 600; font-size: 15px; color: var(--text-2); font-variant-numeric: tabular-nums; align-self: start; }
+.pbar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.pbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.pmeta { grid-column: 1 / -1; margin-top: -4px !important; font-variant-numeric: tabular-nums; }
+.qbar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--line); display: flex; overflow: hidden; }
+.qbar i { display: block; height: 100%; }
+.q1 { background: var(--accent); }
+.q2 { background: var(--text-4); }
+.q3 { background: var(--line); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.legend { grid-column: 1 / -1; list-style: none; margin: -2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend i { display: block; width: 10px; height: 10px; border-radius: 3px; }
+.btn .icon { font-size: 18px; }
+/* the restore list: a sheet on a phone, a window on a PC (guide section 27) */
+.bks { list-style: none; margin: 0; padding: 0; }
+.bks li + li { border-top: 1px solid var(--line); }
+.bk { width: calc(100% + 2 * var(--row-pad)); margin: 0 calc(-1 * var(--row-pad)); display: grid; grid-template-columns: 24px minmax(0, 1fr) 20px; column-gap: 14px; align-items: center; min-height: 64px; padding: 10px var(--row-pad); border: 0; border-radius: 12px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.bk:hover, .bk:active { background: var(--surface-2); }
+.bk .srow-text small { font-size: 14px; color: var(--text-3); }
+.bk-ico, .chev { color: var(--text-3); display: grid; font-size: 24px; }
+.chev { font-size: 20px; }
+.tool-dialog .dfoot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.tool-dialog .dfoot small { font-size: 14px; color: var(--text-3); }
+/* phone rows: only a switch stays on the right; the rest goes under its text (the boards' exceptions are the status line, the progress count and the device list) */
+.settings-layout[data-phone] .srow[data-kind="status"] { grid-template-columns: 20px minmax(0, 1fr); }
+.settings-layout[data-phone] .srow[data-kind="status"] > .srow-actions { grid-column: 2 / -1; justify-self: start; }
+.settings-layout[data-phone] .srow[data-kind="progress"] { grid-template-columns: minmax(0, 1fr) auto; }
+.settings-layout[data-phone] .srow[data-kind="progress"] > .count { grid-column: 2; justify-self: end; }
+.settings-layout[data-phone] .srow[data-kind="devs"], .settings-layout[data-phone] .srow[data-kind="devices"] > .devs, .settings-layout[data-phone] .srow[data-kind="quota"] > *, .settings-layout[data-phone] .srow[data-kind="code"] > .steps { justify-self: stretch; }
+.settings-layout[data-phone] .devcode { margin-left: 0; max-width: none; justify-self: stretch; }
+.settings-layout[data-phone] .srow[data-kind="connect"] .srow-actions, .settings-layout[data-phone] .srow[data-kind="connect"] .srow-help { padding-left: 0; }
+.settings-layout[data-phone] .srow .btn.small, .settings-layout[data-phone] .srow .btn.secondary.small { height: 44px; padding: 0 18px; }
+.settings-layout[data-phone] .stepper .icon-btn { width: 44px; height: 44px; }
+.tag.status-tag[data-kind="cloud"] .icon { color: var(--text-3); }

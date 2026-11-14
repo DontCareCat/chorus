@@ -12,7 +12,7 @@ const me = (p: Partial<UserDto> = {}) => ({ id: 1, username: "anna", display_nam
 let user = me();
 
 const api = vi.hoisted(() => ({
-  settings: vi.fn(), saveSettings: vi.fn(), checkLyricsService: vi.fn(), health: vi.fn(), users: vi.fn(), retryLyrics: vi.fn(), clearCache: vi.fn(), updateAccount: vi.fn(), changePassword: vi.fn(),
+  syncStatus: vi.fn(), syncBackups: vi.fn(), syncDevices: vi.fn(), syncStorage: vi.fn(), settings: vi.fn(), saveSettings: vi.fn(), checkLyricsService: vi.fn(), health: vi.fn(), users: vi.fn(), retryLyrics: vi.fn(), clearCache: vi.fn(), updateAccount: vi.fn(), changePassword: vi.fn(),
 }));
 vi.mock("../services/api", async (orig) => ({ ...(await orig<typeof import("../services/api")>()), api }));
 vi.mock("../hooks/useAuth", () => ({ useAuth: () => ({ user, state: { allow_registration: true }, refresh: vi.fn(), signOut: vi.fn() }) }));
@@ -26,6 +26,8 @@ beforeEach(() => {
   api.saveSettings.mockImplementation(async (s: SettingsDto) => s);
   api.health.mockResolvedValue({ status: "ok", app: "chorus", version: "0.2.0" });
   api.users.mockResolvedValue([me()]);
+  api.syncStatus.mockResolvedValue({ available: false, guest: false, connected: false, state: "disconnected", flow: null });
+  api.syncBackups.mockResolvedValue([]);
   api.checkLyricsService.mockResolvedValue({ ok: true, message: "The lyrics service answers." });
   Object.assign(api, {});
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
@@ -39,7 +41,7 @@ describe("SettingsPage", () => {
   it("lists the sections in order, with Lyrics right after Appearance and the lyrics service first in it", async () => {
     await open();
     const ids = [...document.querySelectorAll(".scard")].map((e) => e.getAttribute("data-section"));
-    expect(ids).toEqual(["account", "appearance", "lyrics", "playing", "dictionary", "library", "server", "about"]);
+    expect(ids).toEqual(["account", "appearance", "lyrics", "playing", "dictionary", "library", "sync", "server", "about"]);
     const first = document.querySelector("#settings-lyrics .srow")!;
     expect(first.textContent).toContain("Lyrics service");
     expect(first.textContent).toContain("Address of an LRCLIB-compatible server. Empty means lyrics files and uploads only.");

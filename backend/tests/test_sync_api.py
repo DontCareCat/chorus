@@ -211,3 +211,15 @@ def test_config_google_file_and_toml_feed_the_settings(tmp_path, monkeypatch):
     env_ = {"GOOGLE_CLIENT_ID": "env-wins"}
     userconfig.apply_google(cfg, env_)
     assert env_ == {"GOOGLE_CLIENT_ID": "env-wins", "GOOGLE_DRIVE_BASE": "http://x"}
+
+
+def test_storage_and_audio_endpoints(drive_api):
+    api = drive_api
+    connect(api)
+    poll_until_connected(api)
+    api.fake._store(None, {"name": "chorus-sync/v1/audio/a.mp3", "parents": ["appDataFolder"], "appProperties": {"kind": "audio"}}, b"x" * 2000)
+    s = api.get("/api/sync/storage").json()
+    assert s["audio_files"] == 1 and s["audio_bytes"] == 2000 and s["limit"] and s["usage"]
+    api.put("/api/sync/settings", json={"audio_enabled": True})
+    s = api.delete("/api/sync/audio").json()
+    assert s["audio_files"] == 0 and api.get("/api/sync/status").json()["audio_enabled"] is False

@@ -148,7 +148,7 @@ def test_newer_schema_file_is_skipped_and_reported(world):
     r = rnd(fake, a)
     assert r.newer_schema == ["Tablet"] and r.pushed
     err = cloud.error_of(cloud.get_state(a.session, a.user))
-    assert err["kind"] == "newer_schema" and "Tablet" in err["message"]
+    assert err["kind"] == "newer_schema" and err["message"].startswith("Tablet uses a newer version")
     assert a.session.scalars(select(Song)).all() == []
 
 
@@ -205,6 +205,24 @@ def test_backup_create_list_prune_and_restore(world):
     assert out["songs"] == 1 and out["words"] == 1 and out["saved_as"]
     assert by_hash(b, HASH_A) is not None and b.session.scalar(select(DictionaryEntry)).word == "haus"
     assert cloud.get_state(b.session, b.user).last_push_hash is None  # a full push follows
+    kinds = sorted(r["kind"] for r in cloud.list_backups(drive_of(fake, b)))
+    assert kinds == ["auto", "auto", "manual", "restore"]  # b's own drive is the same Drive: the one taken just before the restore is there
+    assert [r["kind"] for r in rows] == ["auto", "auto", "manual"]
+
+
+def test_storage_and_remove_audio(world):
+    fake, a, _ = world
+    st = link(fake, a, "A")
+    st.audio_enabled = True
+    a.session.commit()
+    d = drive_of(fake, a)
+    d.create("chorus-sync/v1/audio/abc.mp3", b"x" * 100, {"kind": "audio", "sha256": "abc"})
+    d.create("chorus-sync/v1/audio/def.mp3", b"y" * 50, {"kind": "audio", "sha256": "def"})
+    d.create("chorus-sync/v1/devices/z.json.gz", b"z" * 10, {"kind": "device", "deviceId": "z"})
+    s = cloud.storage(d)
+    assert (s["audio_files"], s["audio_bytes"], s["chorus"], s["usage"]) == (2, 150, 160, 1048576)
+    s = cloud.remove_audio(a.session, a.user, d)
+    assert (s["audio_files"], s["chorus"]) == (0, 10) and not cloud.get_state(a.session, a.user).audio_enabled
 
 
 def test_auto_backup_is_daily_and_only_when_something_changed(world):

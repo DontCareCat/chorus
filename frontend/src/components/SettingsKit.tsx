@@ -14,6 +14,25 @@ export function SettingsCard({ id, title, children }: { id: string; title: strin
   );
 }
 
+/** A section with more than one card (Sync): the uppercase label once, then cards, each after the first under a sub-label (design guide section 6). */
+export function SettingsSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className="scard" id={`settings-${id}`} data-section={id} aria-labelledby={`settings-${id}-h`}>
+      <h2 className="scard-label" id={`settings-${id}-h`}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function SettingsSub({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <>
+      {title && <h3 className="scard-sub">{title}</h3>}
+      <div className="scard-body">{children}</div>
+    </>
+  );
+}
+
 function Text({ title, help, helpClass }: { title: string; help?: string; helpClass?: string }) {
   return (
     <div className="srow-text">

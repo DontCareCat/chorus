@@ -68,7 +68,7 @@ export function StatusBadge({ status, phone, onFix }: Props) {
         type="button" ref={tag} className="tag status-tag" data-kind={status.kind} data-open={open || undefined} onClick={toggle}
         aria-expanded={open} aria-haspopup="true" aria-label={`${status.short}. ${status.full}`}
       >
-        <span className={status.kind === "pending" ? "wait" : undefined}><Icon name={status.kind === "pending" ? "clock" : "warning"} /></span>
+        <span className={status.kind === "pending" ? "wait" : undefined}><Icon name={status.kind === "pending" ? "clock" : status.kind === "cloud" ? "cloud" : "warning"} /></span>
         {status.tag}
       </button>
       {box && (

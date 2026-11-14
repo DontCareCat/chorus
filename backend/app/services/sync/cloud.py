@@ -165,7 +165,7 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
     new = build_state(session, user, st.device_name, {"googleEmail": st.google_email})
     h = state_hash(new)
     if own is None or h != st.last_push_hash:
-        props = {"kind": "device", "deviceId": new["deviceId"], "deviceName": st.device_name.encode()[:100].decode(errors="ignore"), "schema": str(SCHEMA)}
+        props = {"kind": "device", "deviceId": new["deviceId"], "deviceName": st.device_name.encode()[:100].decode(errors="ignore"), "schema": str(SCHEMA), "platform": "server"}
         data = gzip.compress(json.dumps(new, separators=(",", ":"), ensure_ascii=False).encode())
         if own is None:
             drive.create(device_file(new["deviceId"]), data, props)
@@ -174,7 +174,7 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
         st.last_push_hash = h
         out.pushed = True
     st.last_sync_at = now or utcnow()
-    st.last_error = json.dumps({"kind": "newer_schema", "message": "Update Chorus on this device to keep syncing with " + ", ".join(out.newer_schema) + ".", "since": utcnow().isoformat()}) if out.newer_schema else None
+    st.last_error = json.dumps({"kind": "newer_schema", "message": (", ".join(out.newer_schema) + (" uses" if len(out.newer_schema) == 1 else " use") + " a newer version of Chorus. Nothing is lost: syncing goes on after the update."), "since": utcnow().isoformat()}) if out.newer_schema else None
     session.commit()
     return out
 
@@ -183,7 +183,7 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
 def list_devices(drive: Drive, st: SyncState) -> list[dict]:
     return sorted(
         ({"device_id": (f.get("appProperties") or {}).get("deviceId", ""), "name": (f.get("appProperties") or {}).get("deviceName", ""), "last_seen": f["modifiedTime"],
-          "this_device": (f.get("appProperties") or {}).get("deviceId") == st.device_id} for f in drive.list(DEVICE_QUERY)),
+          "kind": (f.get("appProperties") or {}).get("platform", ""), "this_device": (f.get("appProperties") or {}).get("deviceId") == st.device_id} for f in drive.list(DEVICE_QUERY)),
         key=lambda d: (not d["this_device"], d["name"].lower()),
     )
 
@@ -201,13 +201,14 @@ def _backup_hash(doc: dict) -> str:
     return hashlib.sha256(json.dumps({k: v for k, v in doc.items() if k != "createdAt"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def create_backup(session: Session, user: User, drive: Drive, auto: bool, now: datetime | None = None) -> dict:
+def create_backup(session: Session, user: User, drive: Drive, auto: bool, now: datetime | None = None, reason: str | None = None) -> dict:
+    """`reason`: auto | manual | restore (taken just before a restore). Only the automatic ones are pruned."""
     now = now or utcnow()
     st = ensure_state(session, user)
     doc = backup_service.export_backup(session, user, now)
     name_part = re.sub(r"[^A-Za-z0-9._-]+", "-", st.device_name).strip("-") or "device"
     name = f"{ROOT}backups/chorus-backup-{now.strftime('%Y%m%dT%H%M%SZ')}-{name_part}.json.gz"
-    props = {"kind": "backup", "created": doc["createdAt"], "deviceName": st.device_name.encode()[:100].decode(errors="ignore"), "auto": "1" if auto else "0"}
+    props = {"kind": "backup", "created": doc["createdAt"], "deviceName": st.device_name.encode()[:100].decode(errors="ignore"), "auto": "1" if auto else "0", "reason": reason or ("auto" if auto else "manual")}
     f = drive.create(name, gzip.compress(json.dumps(doc, ensure_ascii=False).encode()), props)
     st.last_backup_at, st.last_backup_hash = now, _backup_hash(doc)
     session.commit()
@@ -220,7 +221,7 @@ def create_backup(session: Session, user: User, drive: Drive, auto: bool, now: d
 
 def _backup_row(f: dict) -> dict:
     p = f.get("appProperties") or {}
-    return {"id": f["id"], "created": p.get("created", f.get("modifiedTime")), "device": p.get("deviceName", ""), "size": int(f.get("size") or 0), "auto": p.get("auto") == "1"}
+    return {"id": f["id"], "created": p.get("created", f.get("modifiedTime")), "device": p.get("deviceName", ""), "size": int(f.get("size") or 0), "auto": p.get("auto") == "1", "kind": p.get("reason") or ("auto" if p.get("auto") == "1" else "manual")}
 
 
 def list_backups(drive: Drive) -> list[dict]:
@@ -229,6 +230,8 @@ def list_backups(drive: Drive) -> list[dict]:
 
 def restore_from_drive(session: Session, user: User, drive: Drive, file_id: str) -> dict:
     raw = drive.get_media(file_id)
+    backup_service.read_backup(raw)  # refuse a file that cannot be restored before anything is done
+    create_backup(session, user, drive, auto=False, reason="restore")  # what is here now, in Drive, before it is replaced
     out = backup_service.restore_backup(session, user, backup_service.read_backup(raw))
     st = ensure_state(session, user)
     st.last_push_hash = None  # the restore is followed by a full push, so the other devices follow
@@ -245,3 +248,28 @@ def auto_backup_due(session: Session, user: User, now: datetime | None = None) -
     if st.last_backup_at is not None and now - st.last_backup_at < BACKUP_EVERY:
         return False
     return st.last_backup_hash != _backup_hash(backup_service.export_backup(session, user, now))
+
+
+# ---------- storage and audio in Drive ----------
+AUDIO_QUERY = "appProperties has { key='kind' and value='audio' }"
+
+
+def storage(drive: Drive) -> dict:
+    """Drive's quota and what Chorus holds of it (the files of its app folder), audio apart."""
+    q = drive.quota()
+    mine = drive.list(f"name contains '{ROOT}'")
+    audio = [f for f in mine if (f.get("appProperties") or {}).get("kind") == "audio"]
+    return {
+        "limit": q["limit"], "usage": q["usage"], "chorus": sum(int(f.get("size") or 0) for f in mine),
+        "audio_files": len(audio), "audio_bytes": sum(int(f.get("size") or 0) for f in audio),
+    }
+
+
+def remove_audio(session: Session, user: User, drive: Drive) -> dict:
+    """Deletes the audio files this app put in Drive and switches audio sync off. The songs stay on every device that has the file."""
+    for f in drive.list(AUDIO_QUERY):
+        drive.delete(f["id"])
+    st = ensure_state(session, user)
+    st.audio_enabled = False
+    session.commit()
+    return storage(drive)

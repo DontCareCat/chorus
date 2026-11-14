@@ -33,3 +33,14 @@ describe("stalled lookups", () => {
     expect(songStatus({ lyrics_status: "pending", lyrics_stalled: false, available: true }).kind).toBe("pending");
   });
 });
+
+describe("cloud songs", () => {
+  it("say In the cloud (not File missing) and have nothing to fix", () => {
+    const st = songStatus({ lyrics_status: "pending", available: false, source: "cloud" });
+    expect(st).toMatchObject({ kind: "cloud", tag: "In the cloud", fix: null });
+    expect(st.full).toMatch(/another device/);
+  });
+  it("are playable once the file has arrived", () => {
+    expect(songStatus({ lyrics_status: "found", available: true, source: "upload" }).kind).toBe("ready");
+  });
+});

@@ -261,3 +261,23 @@ def restore_backup(
     out.pop("lyrics_to_fetch", None)
     runner.trigger(user.id)
     return out
+
+
+@router.get("/storage")
+def storage(session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http)):
+    """Drive's storage and how much of it Chorus uses (audio apart): for the meter in the Audio files card."""
+    _, drive = _drive(session, user, http)
+    try:
+        return cloud.storage(drive)
+    except GoogleError as e:
+        raise _google_error(e)
+
+
+@router.delete("/audio")
+def remove_audio(session: Session = Depends(get_session), user: User = Depends(current_user), http: httpx.Client = Depends(get_google_http)):
+    """Deletes the audio files Chorus put in Drive and turns "Sync audio files" off (the UI asks first)."""
+    _, drive = _drive(session, user, http)
+    try:
+        return cloud.remove_audio(session, user, drive)
+    except GoogleError as e:
+        raise _google_error(e)

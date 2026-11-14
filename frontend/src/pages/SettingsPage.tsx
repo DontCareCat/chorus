@@ -3,6 +3,7 @@ import { Dialog } from "../components/Dialog";
 import { LEVELS, LevelBars, ProgressiveStars } from "../components/LevelIcon";
 import { Select } from "../components/Select";
 import { useEffect, useRef, useState } from "react";
+import { SyncSection } from "../components/SyncSection";
 import { FolderBrowser } from "../components/FolderBrowser";
 import { LANGUAGES } from "../components/LanguageSelect";
 import { ActionRow, ChoiceRow, PickerRow, SectionNav, StepperRow, SettingsCard, SwitchRow, TextField, useSectionSpy } from "../components/SettingsKit";
@@ -66,6 +67,7 @@ export function SettingsPage() {
     { id: "playing", title: en.settings.sections.playing },
     { id: "dictionary", title: en.settings.sections.dictionary },
     { id: "library", title: en.settings.sections.library },
+    { id: "sync", title: en.settings.sections.sync },
     ...(show.server ? [{ id: "server", title: en.settings.sections.server }] : []),
     { id: "about", title: en.settings.sections.about },
   ];
@@ -248,6 +250,8 @@ export function SettingsPage() {
         </div>
         <LibraryFolders form={form} apply={apply} />
       </SettingsCard>
+
+      <SyncSection admin={admin} say={(kind, text) => setNotice({ kind, text })} />
 
       {admin && user && (
         <SettingsCard id="server" title={en.settings.sections.server}>

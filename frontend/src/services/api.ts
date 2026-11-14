@@ -97,7 +97,7 @@ export interface SongDto {
   language_source: "default" | "detected" | "manual";
   lyrics_offset: number;
   timing_edited?: boolean; // the lyric times were edited in the timing editor (the tag on the song row)
-  source: "library" | "import" | "upload" | "youtube";
+  source: "library" | "import" | "upload" | "youtube" | "cloud"; // cloud: known from another device through sync, no audio file here yet
   file_name: string | null;
   youtube_id?: string | null;
   youtube_channel?: string | null;
@@ -445,6 +445,31 @@ export interface PlaylistDetailDto {
   songs: PlaylistSongDto[];
 }
 
+export type SyncState = "disconnected" | "never" | "synced" | "syncing" | "paused" | "offline" | "auth" | "quota" | "newer_schema" | "unreachable";
+
+export interface SyncStatusDto {
+  available: boolean;
+  guest: boolean;
+  connected: boolean;
+  state: SyncState;
+  error_message: string | null;
+  google_email: string | null;
+  enabled: boolean;
+  audio_enabled: boolean;
+  backups_enabled: boolean;
+  backups_keep: number;
+  device_id: string | null;
+  device_name: string | null;
+  last_sync_at: string | null;
+  last_backup_at: string | null;
+  flow: { user_code: string; verification_url: string; expires_in: number } | null;
+}
+
+export interface SyncDeviceDto { device_id: string; name: string; last_seen: string; kind: string; this_device: boolean }
+export interface SyncBackupDto { id: string; created: string; device: string; size: number; auto: boolean; kind: "auto" | "manual" | "restore" }
+export interface SyncStorageDto { limit: number | null; usage: number; chorus: number; audio_files: number; audio_bytes: number }
+export interface RestoreResultDto { songs: number; games: number; words: number; playlists: number; saved_as: string }
+
 /** What the player gave: a chosen option (multiple choice) or the typed word (typing mode). */
 export type Answer = { optionId: number } | { text: string };
 
@@ -520,6 +545,27 @@ export const api = {
   settings: () => request<SettingsDto>("/api/settings"),
   checkLyricsService: (url: string) => request<{ ok: boolean; message: string }>("/api/settings/lyrics-service/check", json("POST", { url })),
   saveSettings: (s: SettingsDto) => request<SettingsDto>("/api/settings", json("PUT", s)),
+
+  syncStatus: () => request<SyncStatusDto>("/api/sync/status"),
+  syncConnect: () => request<NonNullable<SyncStatusDto["flow"]>>("/api/sync/connect", { method: "POST" }),
+  syncPoll: () => request<{ status: "none" | "pending" | "connected" | "expired" | "denied"; google_email?: string }>("/api/sync/connect/poll"),
+  syncCancel: () => request<{ ok: boolean }>("/api/sync/connect/cancel", { method: "POST" }),
+  syncDisconnect: () => request<SyncStatusDto>("/api/sync/disconnect", { method: "POST" }),
+  syncSettings: (s: Partial<Pick<SyncStatusDto, "enabled" | "audio_enabled" | "backups_enabled" | "backups_keep" | "device_name">>) => request<SyncStatusDto>("/api/sync/settings", json("PUT", s)),
+  syncNow: () => request<SyncStatusDto>("/api/sync/sync-now", { method: "POST" }),
+  syncDevices: () => request<SyncDeviceDto[]>("/api/sync/devices"),
+  syncForget: (deviceId: string) => request<SyncDeviceDto[]>(`/api/sync/devices/${encodeURIComponent(deviceId)}`, { method: "DELETE" }),
+  syncBackups: () => request<SyncBackupDto[]>("/api/sync/backups"),
+  syncBackUp: () => request<SyncBackupDto>("/api/sync/backups", { method: "POST" }),
+  syncRestore: (id: string) => request<RestoreResultDto>(`/api/sync/backups/${encodeURIComponent(id)}/restore`, { method: "POST" }),
+  syncStorage: () => request<SyncStorageDto>("/api/sync/storage"),
+  syncRemoveAudio: () => request<SyncStorageDto>("/api/sync/audio", { method: "DELETE" }),
+  backupFile: async (): Promise<Blob> => {
+    const res = await fetch("/api/backup").catch(() => null);
+    if (!res?.ok) throw new ApiError("backup", "The backup file could not be made.", res?.status ?? 0);
+    return res.blob();
+  },
+  restoreFile: (file: File) => request<RestoreResultDto>("/api/backup/restore", form(file)),
 
   songGames: (songId: number) => request<GameSummaryDto[]>(`/api/songs/${songId}/games`),
   createGame: (songId: number, difficulty: string, mode: GameMode = "choice") =>
