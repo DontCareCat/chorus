@@ -435,3 +435,43 @@ def test_adding_or_removing_an_example_changes_the_word(devs):
     assert e.sync_updated_at > second
     b.sync_from(a)
     assert [x.sentence for x in b.session.scalar(select(DictionaryEntry)).examples] == [x.sentence for x in e.examples]  # the examples really travel with the new stamp
+
+
+# ---------- two Chorus accounts on one server, one Google account ----------
+def test_two_accounts_on_one_server_linking_one_google_account_keep_separate_device_files(world):
+    from types import SimpleNamespace
+
+    fake, a, _ = world
+    second = User(username="second", display_name="Second")
+    a.session.add(second)
+    a.session.commit()
+    b = SimpleNamespace(session=a.session, user=second)  # the same server (one database), another account
+    link(fake, a, "Server")
+    link(fake, b, "Server")
+    s = a.song()
+    s.title = "From first"
+    a.session.commit()
+    word = make_word(a, "haus")
+    ra = rnd(fake, a)
+    rb = rnd(fake, b)
+    files = fake.named("chorus-sync/v1/devices/")
+    ids = sorted(f["appProperties"]["deviceId"] for f in files)
+    assert len(files) == 2 and ids[0] != ids[1] and sorted(i.rsplit("-", 1)[1] for i in ids) == sorted([str(a.user.id), str(second.id)])
+    assert {i.split("-")[0] for i in ids} == {track.device_id(a.session)}  # one server, two accounts
+    assert ra.pushed and rb.pushed and rb.pulled == 1  # the second account saw the first one's file as somebody else's, not its own
+    # the first account's words are not the second account's own: they come in as a merge of data from "another device" and belong to the second account
+    assert a.session.scalar(select(DictionaryEntry).where(DictionaryEntry.user_id == second.id)).word == "haus"
+    mine = {st.user_id: st.device_id for st in a.session.scalars(select(cloud.SyncState))}
+    assert mine[a.user.id] != mine[second.id] and mine[a.user.id].endswith(f"-{a.user.id}")
+    devices = cloud.list_devices(drive_of(fake, a), cloud.get_state(a.session, a.user))
+    assert [d["this_device"] for d in devices] == [True, False]  # each account knows which file is its own
+    # a change by the second account reaches the first and never overwrites its file
+    time.sleep(0.01)
+    b.session.scalar(select(DictionaryEntry).where(DictionaryEntry.user_id == second.id)).translation = "home"
+    b.session.commit()
+    first_file = next(f for f in fake.named("chorus-sync/v1/devices/") if f["appProperties"]["deviceId"] == mine[a.user.id])["content"]
+    rnd(fake, b)
+    assert next(f for f in fake.named("chorus-sync/v1/devices/") if f["appProperties"]["deviceId"] == mine[a.user.id])["content"] == first_file
+    assert rnd(fake, a).pulled == 1
+    a.session.refresh(word)
+    assert word.translation == "home"

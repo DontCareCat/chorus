@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.models import AppSetting, DictionaryEntry, Game, Lyrics, LyricsSource, Playlist, PlaylistSong, Song, SongSource, SyncTombstone, User
 from app.services.sync.hlc import EPOCH, LEGACY_DELETION
 from app.services.sync.model import PROFILE_FIELDS, PROFILE_KEY, REVIEW_FIELDS, SYNCED_SETTINGS, iso, new_state, song_key
-from app.services.sync.track import device_id, word_key
+from app.services.sync.track import account_device_id, word_key
 
 
 def stamp_of(value: str | None) -> str:
@@ -97,6 +97,6 @@ def build_records(session: Session, user: User, with_lines: bool = False) -> tup
 
 
 def build_state(session: Session, user: User, device_name: str = "", account: dict | None = None) -> dict:
-    state = new_state(device_id(session), device_name, account)
+    state = new_state(account_device_id(session, user), device_name, account)
     state["records"], state["tombstones"] = build_records(session, user)
     return state

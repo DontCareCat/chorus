@@ -26,7 +26,7 @@ from app.services.sync.merge import merge_states
 from app.services.settings import RuntimeSettings
 from app.services.sync.hlc import format_stamp
 from app.services.sync.model import SCHEMA, SYNCED_SETTINGS, is_state
-from app.services.sync.track import clock, device_id
+from app.services.sync.track import account_device_id, clock, device_id
 
 ROOT = "chorus-sync/v1/"
 DEVICE_QUERY = "appProperties has { key='kind' and value='device' }"
@@ -162,9 +162,11 @@ def get_state(session: Session, user: User) -> SyncState | None:
 def ensure_state(session: Session, user: User) -> SyncState:
     st = session.get(SyncState, user.id)
     if st is None:
-        st = SyncState(user_id=user.id, device_id=device_id(session), device_name=socket.gethostname().split(".")[0][:100] or "Chorus")
+        st = SyncState(user_id=user.id, device_id=account_device_id(session, user), device_name=socket.gethostname().split(".")[0][:100] or "Chorus")
         session.add(st)
         session.flush()
+    elif st.device_id != account_device_id(session, user):
+        st.device_id = account_device_id(session, user)  # (a row made before the id was per account)
     return st
 
 

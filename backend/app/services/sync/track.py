@@ -35,6 +35,12 @@ def device_id(session: Session) -> str:
     return json.loads(row.value)
 
 
+def account_device_id(session: Session, user: User) -> str:
+    """The device id of one Chorus account on this server: it names the account's own state file and tells its own records from the other accounts' (two
+    accounts here may link the same Google account, and must not write one file or take each other's data for their own). Stamps still come from the server's clock."""
+    return f"{device_id(session)}-{user.id}"
+
+
 _seeded: set[str] = set()
 _seed_lock = threading.Lock()
 
