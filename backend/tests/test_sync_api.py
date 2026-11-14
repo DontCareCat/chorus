@@ -228,7 +228,9 @@ def test_config_google_file_and_toml_feed_the_settings(tmp_path, monkeypatch):
 def test_storage_and_audio_endpoints(drive_api):
     api = drive_api
     connected_and_keyed(api)
-    api.fake._store(None, {"name": "chorus-sync/v1/audio/a.mp3", "parents": ["appDataFolder"], "appProperties": {"kind": "audio"}}, b"x" * 2000)
+    folder = api.fake._store(None, {"name": "Chorus", "parents": [], "appProperties": {"chorusFolder": "1"}}, b"")
+    api.fake.files[folder["id"]]["mimeType"] = "application/vnd.google-apps.folder"
+    api.fake._store(None, {"name": "Band - a.mp3", "parents": [folder["id"]], "appProperties": {"sha256": "aa", "size": "2000"}}, b"x" * 2000)
     s = api.get("/api/sync/storage").json()
     assert s["audio_files"] == 1 and s["audio_bytes"] == 2000 and s["limit"] and s["usage"]
     api.put("/api/sync/settings", json={"audio_enabled": True})
@@ -363,3 +365,14 @@ def test_change_the_sync_password(drive_api):
     assert api.get("/api/sync/status").json()["key_step"] == "enter"
     assert api.post("/api/sync/key/enter", json={"password": "the first password"}).status_code == 422
     assert api.post("/api/sync/key/enter", json={"password": "a second password"}).status_code == 200
+
+
+def test_switching_audio_on_starts_a_round_at_once_and_off_stops(drive_api):
+    api = drive_api
+    connected_and_keyed(api)
+    api.runner.tick()
+    api.runner.due.clear()
+    api.put("/api/sync/settings", json={"audio_enabled": True})
+    uid = api.get("/api/auth/me").json()["user"]["id"]
+    assert uid in api.runner.due  # a round (and the audio pass after it) is asked for
+    assert api.put("/api/sync/settings", json={"audio_enabled": False}).json()["audio_enabled"] is False

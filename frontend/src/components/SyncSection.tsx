@@ -140,7 +140,7 @@ function DevicesRow({ status }: { status: SyncStatusDto }) {
 }
 
 function AudioCard({ status, say, reload }: { status: SyncStatusDto; say: Say; reload: () => void }) {
-  const storage = useAsync<SyncStorageDto | null>(() => api.syncStorage().catch(() => null), [status.audio_enabled, status.last_sync_at]);
+  const storage = useAsync<SyncStorageDto | null>(() => api.syncStorage().catch(() => null), [status.audio_enabled, status.last_sync_at, status.audio === null]);
   const confirm = useConfirm();
   const s = storage.data;
   const toggle = async (v: boolean) => {
@@ -154,6 +154,13 @@ function AudioCard({ status, say, reload }: { status: SyncStatusDto; say: Say; r
     <SettingsSub title={t.audioCard}>
       <SwitchRow title={t.audio} help={status.audio_enabled ? t.audioOn : t.audioOff} checked={status.audio_enabled} onChange={(v) => void toggle(v)} />
       <div className="srow" data-kind="note"><span className="sico" data-s="off"><Icon name="folder" /></span><div className="srow-text"><strong>{t.whereFiles}</strong><small>{t.whereFilesWeb}</small></div></div>
+      {status.audio_enabled && status.audio && (
+        <ProgressRow
+          title={status.audio.direction === "up" ? t.uploadingAudio : t.downloadingAudio} now={status.audio.current || undefined} done={status.audio.done} total={status.audio.total}
+          amount={t.amountOf(bytes(status.audio.bytes_done), bytes(status.audio.bytes_total))} fraction={status.audio.bytes_total > 0 ? Math.min(1, status.audio.bytes_done / status.audio.bytes_total) : 0}
+        />
+      )}
+      {status.audio_enabled && status.audio_error === "quota" && <StatusRow tone="error" title={t.driveFullTitle} help={t.driveFullHelp} />}
       {status.audio_enabled && s && <StorageRow s={s} />}
       {s && s.audio_files > 0 && (
         <ActionRow title={t.removeAudio} help={t.removeAudioHelp(bytes(s.audio_bytes))}>

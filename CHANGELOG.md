@@ -1,5 +1,9 @@
 # Changelog
 
+## Audio sync, web side (beta 0.3.0, step 6)
+- "Sync audio files" (off by default): song files go to a visible **Chorus** folder in Google Drive (`<artist> - <title>.<ext>`, `appProperties.sha256`), uploaded in 8 MB resumable pieces that go on after an interruption; files over 200 MB and YouTube songs stay home. A song that only another device knew arrives into the media folder as an imported copy once its SHA-256 matches, and becomes playable. The Audio card shows the progress row (N of M, MB) and the storage meter; a full Drive stops uploads with a written reason; switching audio off stops the transfer; "Remove audio from Drive" (confirmed) deletes the uploaded files.
+- Library: songs that are only in the cloud no longer count under "Needs lyrics". Packaging: the PyInstaller spec lists `cryptography`'s modules (the packaged app builds and passes the smoke run).
+
 ## Cloud sync, web side (beta 0.3.0, steps 3-4)
 - Settings > Sync: connect Google Drive (a Google pop-up at localhost / an https name, the code at google.com/device on a LAN address), a sync password (set on the first device, entered on the others, changed, "Start over" when forgotten), status line, devices (Forget), Audio files card, and a **Backups** sub-page (`#/settings/backups`: automatic switch, how many to keep, Back up now, the list with Restore / Download / Delete, Save to / Restore from a file).
 - Everything Chorus keeps in the hidden Drive folder (device states, backups) is encrypted with AES-256-GCM under a data key that the sync password wraps (scrypt); format in `app/services/sync/crypto.py`, vectors in `shared/sync-crypto-vectors.json`. Scopes: `drive.appdata drive.file openid email` (the visible "Chorus" folder for audio comes with audio sync).

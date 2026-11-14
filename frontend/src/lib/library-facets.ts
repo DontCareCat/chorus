@@ -21,9 +21,11 @@ export interface FacetOptions<S extends FacetSong> {
 }
 
 export const isReady = (s: FacetSong): boolean => s.lyrics_status === "found" && s.available;
+/** Lyrics are what "Needs lyrics" is about: a song that is only in the cloud (no audio file here yet) is neither ready nor missing lyrics. */
+const needsLyrics = (s: FacetSong): boolean => !isReady(s) && s.source !== "cloud";
 
 const byStatus = (s: FacetSong, status: StatusFilter, dup: ReadonlySet<number>): boolean =>
-  status === "all" ? true : status === "duplicates" ? dup.has(s.id) : status === "youtube" ? s.source === "youtube" : (status === "ready") === isReady(s);
+  status === "all" ? true : status === "duplicates" ? dup.has(s.id) : status === "youtube" ? s.source === "youtube" : status === "ready" ? isReady(s) : needsLyrics(s);
 
 /**
  * Counters that agree with what is on screen: each filter's number counts the songs that the OTHER active filters
@@ -35,7 +37,7 @@ export function facetCounts<S extends FacetSong>(songs: readonly S[], o: FacetOp
   const status: Record<CountedStatus, number> = {
     all: inScope.length,
     ready: inScope.filter(isReady).length,
-    missing: inScope.filter((s) => !isReady(s)).length,
+    missing: inScope.filter(needsLyrics).length,
     duplicates: inScope.filter((s) => o.duplicateIds.has(s.id)).length,
   };
   const languages = languageCounts(songs.filter((s) => byStatus(s, o.status, o.duplicateIds) && o.matches(s)));

@@ -126,7 +126,8 @@ def _status(session: Session, user: User, runner: SyncRunner, request: Request |
     return {
         "available": available(), "guest": user.is_guest, "connected": is_connected, "state": state, "error_message": err["message"] if err else None,
         "google_email": st.google_email if is_connected else None, "enabled": bool(st and st.enabled), "audio_enabled": bool(st and st.audio_enabled),
-        "audio_cellular": bool(st and st.audio_cellular), "backups_enabled": bool(st and st.backups_enabled), "backups_keep": st.backups_keep if st else 10,
+        "audio_cellular": bool(st and st.audio_cellular), "audio_error": st.audio_error if st and is_connected else None,
+        "audio": runner.progress[user.id].as_dict() if user.id in runner.progress else None, "backups_enabled": bool(st and st.backups_enabled), "backups_keep": st.backups_keep if st else 10,
         "key_step": key_step, "key_created_by": json.loads(st.key_info) if st and st.key_info and is_connected else None, "connect_mode": connect_mode(request) if request is not None else None, "oauth_pending": _pending_popup(user.id),
         "device_id": st.device_id if st else None, "device_name": st.device_name if st else None,
         "last_sync_at": st.last_sync_at if is_connected else None, "last_backup_at": st.last_backup_at if is_connected else None, "flow": _flow_view(user.id),
@@ -300,8 +301,8 @@ def put_settings(request: Request, body: SyncSettingsIn, session: Session = Depe
             setattr(st, key, value)
     session.commit()
     runner.refresh_enabled()
-    if body.enabled:
-        runner.trigger(user.id)
+    if body.enabled or body.audio_enabled:
+        runner.trigger(user.id)  # switching audio on starts the transfers at once
     return _status(session, user, runner, request)
 
 

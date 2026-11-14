@@ -1,5 +1,6 @@
 import gzip
 import json
+import time
 from datetime import timedelta
 
 import pytest
@@ -9,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.config import settings as env
 from app.db.models import DictionaryEntry, Game, Lyrics, Playlist, PlaylistSong, Song, SongSource, SyncState
 from app.db.models.types import utcnow
-from app.services.sync import cloud, crypto, google, secrets
+from app.services.sync import audio, cloud, crypto, google, secrets
 from app.services.sync.runner import SyncRunner
 from app.services.sync.track import change_listeners
 from tests.fake_drive import FakeGoogle
@@ -89,6 +90,7 @@ def test_both_edit_while_apart_and_converge(world):
     a.song(), b.song()
     by_hash(a, HASH_A).title = "from a"
     a.session.commit()
+    time.sleep(0.01)  # a real later edit (equal milliseconds tie, and the device id would decide)
     by_hash(b, HASH_A).title = "from b"
     b.session.commit()
     for d in (a, b, a, b):
@@ -221,8 +223,9 @@ def test_storage_and_remove_audio(world):
     st.audio_enabled = True
     a.session.commit()
     d = drive_of(fake, a)
-    d.create("chorus-sync/v1/audio/abc.mp3", b"x" * 100, {"kind": "audio", "sha256": "abc"})
-    d.create("chorus-sync/v1/audio/def.mp3", b"y" * 50, {"kind": "audio", "sha256": "def"})
+    folder = audio.ensure_folder(d)
+    for sha, data in (("abc", b"x" * 100), ("def", b"y" * 50)):  # song files in the visible Chorus folder
+        fake._store(None, {"name": f"Band - {sha}.mp3", "parents": [folder], "appProperties": {"sha256": sha, "size": str(len(data))}}, data)
     d.create("chorus-sync/v1/devices/z.json.gz", b"z" * 10, {"kind": "device", "deviceId": "z"})
     key_size = len(fake.named("chorus-sync/v1/key.json")[0]["content"])
     s = cloud.storage(d)

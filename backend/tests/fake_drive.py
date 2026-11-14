@@ -22,12 +22,17 @@ def _id_token(email: str) -> str:
     return f"x.{part}.y"
 
 
+class Interrupted(Exception):
+    """The connection broke in the middle of a request (nothing is answered)."""
+
+
 class FakeGoogle:
     def __init__(self, email: str = EMAIL):
         self.email = email
         self.files: dict[str, dict] = {}
         self.approve_after, self.slow_down_first, self.deny, self.expire, self.offline, self.quota_full = 2, False, False, False, False, False
         self.fail_next: list[tuple[int, str]] = []
+        self.put_bytes, self.fail_put_after = 0, None  # `fail_put_after`: the upload breaks (a dropped connection) once this many bytes have been sent in all
         self.quota = {"limit": "16106127360", "usage": "1048576"}
         self.codes: dict[str, dict] = {}
         self.auth_codes: dict[str, dict] = {}
@@ -76,7 +81,12 @@ class FakeGoogle:
         def handler(request: httpx.Request) -> httpx.Response:
             if self.offline:
                 raise httpx.ConnectError("offline", request=request)
-            status, headers, body = self.handle(request.method, str(request.url), dict(request.headers), request.content)
+            import httpx as _httpx
+
+            try:
+                status, headers, body = self.handle(request.method, str(request.url), dict(request.headers), request.content)
+            except Interrupted as e:
+                raise _httpx.ReadError(str(e), request=request) from e
             return httpx.Response(status, headers=headers, content=body)
 
         return httpx.MockTransport(handler)
@@ -151,8 +161,14 @@ class FakeGoogle:
         if path == "/drive/v3/about":
             return self._json({"storageQuota": self.quota})
         if path == "/drive/v3/files" and method == "GET":
-            found = [self._meta(f, q.get("fields")) for f in self.files.values() if self._match(f, q.get("q", ""))]
+            space = q.get("spaces", "appDataFolder")  # the hidden app folder, or the person's own Drive (where the visible "Chorus" folder and its files are)
+            found = [self._meta(f, q.get("fields")) for f in self.files.values() if self._in_space(f, space) and self._match(f, q.get("q", ""))]
             return self._json({"files": found})
+        if path == "/drive/v3/files" and method == "POST":  # a folder
+            meta = json.loads(body or b"{}")
+            f = self._store(None, {"name": meta["name"], "parents": [], "appProperties": meta.get("appProperties", {})}, b"")
+            self.files[f["id"]]["mimeType"] = meta.get("mimeType", "")
+            return self._json({"id": f["id"], "name": f["name"]})
         if path == "/upload/drive/v3/files" and method == "POST":
             if self.quota_full:
                 return self._err(403, "storageQuotaExceeded")
@@ -165,11 +181,27 @@ class FakeGoogle:
             return self._json(self._store(None, meta, content))
         m = re.fullmatch(r"/upload/drive/v3/files/resumable/(\w+)", path)
         if m and method == "PUT":
-            s = self.sessions[m.group(1)]
+            s = self.sessions.get(m.group(1))
+            if s is None:
+                return self._err(404, "notFound")
+            rng = headers["content-range"]
+            total = int(rng.split("/")[1])
+            if rng.startswith("bytes */"):  # where is the upload up to?
+                if len(s["data"]) >= total:
+                    del self.sessions[m.group(1)]
+                    return self._json(self._store(None, s["meta"], s["data"]))
+                return 308, ({"Range": f"bytes=0-{len(s['data']) - 1}"} if s["data"] else {}), b""
+            start = int(rng.split(" ")[1].split("-")[0])
+            if start != len(s["data"]):
+                return self._err(400, "badRequest")
+            self.put_bytes += len(body)
+            if self.fail_put_after is not None and self.put_bytes > self.fail_put_after:  # the connection broke after this much arrived
+                s["data"] += body
+                self.fail_put_after = None
+                raise Interrupted("the upload connection broke")
             s["data"] += body
-            total = int(headers["content-range"].split("/")[1])
             if len(s["data"]) < total:
-                return 308, {}, b""
+                return 308, {"Range": f"bytes=0-{len(s['data']) - 1}"}, b""
             del self.sessions[m.group(1)]
             return self._json(self._store(None, s["meta"], s["data"]))
         m = re.fullmatch(r"/upload/drive/v3/files/([\w-]+)", path)
@@ -204,6 +236,11 @@ class FakeGoogle:
         return self._meta(self.files[file_id], None)
 
     @staticmethod
+    def _in_space(f, space: str) -> bool:
+        in_app = "appDataFolder" in f.get("parents", [])
+        return in_app if space == "appDataFolder" else not in_app
+
+    @staticmethod
     def _meta(f, fields):
         return {"id": f["id"], "name": f["name"], "modifiedTime": f["modifiedTime"], "size": str(len(f["content"])), "appProperties": f["appProperties"]}
 
@@ -212,6 +249,16 @@ class FakeGoogle:
         for term in re.split(r"\s+and\s+(?![^{]*\})", q):
             term = term.strip()
             if not term or term == "trashed = false" or term == "'appDataFolder' in parents":
+                continue
+            m = re.fullmatch(r"'([\w-]+)' in parents", term)
+            if m:
+                if m.group(1) not in f.get("parents", []):
+                    return False
+                continue
+            m = re.fullmatch(r"mimeType = '(.*)'", term)
+            if m:
+                if f.get("mimeType") != m.group(1):
+                    return False
                 continue
             m = re.fullmatch(r"name = '(.*)'", term)
             if m:

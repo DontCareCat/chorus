@@ -16,6 +16,7 @@ import httpx
 SCOPES = "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file openid email"  # appdata: state and backups (hidden, encrypted); file: the visible "Chorus" folder of music files
 FOLDER = "appDataFolder"
 JSON_MIME = "application/json"
+FOLDER_MIME = "application/vnd.google-apps.folder"
 GZIP_MIME = "application/gzip"
 RESUMABLE_CHUNK = 8 * 1024 * 1024
 
@@ -215,11 +216,12 @@ class Drive:
         except (ValueError, KeyError, IndexError, TypeError):
             return ""
 
-    def list(self, q: str, fields: str = "id,name,modifiedTime,size,appProperties") -> list[dict]:
+    def list(self, q: str, fields: str = "id,name,modifiedTime,size,appProperties", spaces: str = FOLDER) -> list[dict]:
+        """`spaces`: the hidden app folder (default) or "drive" (the person's own Drive, where the visible "Chorus" folder is)."""
         out: list[dict] = []
         page = None
         while True:
-            params = {"spaces": FOLDER, "q": q, "fields": f"nextPageToken,files({fields})", "pageSize": 1000, **({"pageToken": page} if page else {})}
+            params = {"spaces": spaces, "q": q, "fields": f"nextPageToken,files({fields})", "pageSize": 1000, **({"pageToken": page} if page else {})}
             b = self._request("GET", f"{self.base}/drive/v3/files", params=params).json()
             out += b.get("files", [])
             page = b.get("nextPageToken")
@@ -251,19 +253,63 @@ class Drive:
         q = self._request("GET", f"{self.base}/drive/v3/about", params={"fields": "storageQuota"}).json().get("storageQuota", {})
         return {"limit": int(q["limit"]) if q.get("limit") else None, "usage": int(q.get("usage", 0))}
 
-    def resumable_upload(self, name: str, chunks: Iterable[bytes], size: int, app_properties: dict[str, str], mime: str = "application/octet-stream") -> dict:
-        """Upload a big file in pieces (for audio, step 6): a session is opened, then each piece is sent with its byte range."""
-        start = self._request(
+    def create_folder(self, name: str, app_properties: dict[str, str]) -> dict:
+        """A folder in the person's Drive (the visible "Chorus" folder)."""
+        return self._request("POST", f"{self.base}/drive/v3/files", params={"fields": "id,name"}, json={"name": name, "mimeType": FOLDER_MIME, "appProperties": app_properties}).json()
+
+    def resumable_start(self, name: str, size: int, app_properties: dict[str, str], parent: str, mime: str = "application/octet-stream") -> str:
+        """Opens an upload session (a visible file in `parent`) and returns its address; the pieces go to it with resumable_put."""
+        r = self._request(
             "POST", f"{self.base}/upload/drive/v3/files", params={"uploadType": "resumable", "fields": "id,name,modifiedTime,size,appProperties"},
-            json={"name": name, "parents": [FOLDER], "appProperties": app_properties}, headers={"X-Upload-Content-Type": mime, "X-Upload-Content-Length": str(size)},
+            json={"name": name, "parents": [parent], "appProperties": app_properties}, headers={"X-Upload-Content-Type": mime, "X-Upload-Content-Length": str(size)},
         )
-        url = start.headers["Location"]
-        sent = 0
-        last = None
+        return r.headers["Location"]
+
+    def resumable_offset(self, url: str, size: int) -> int | dict:
+        """How much of the file the session already has (to go on after an interruption): a byte count, or the finished file's metadata."""
+        r = self._request("PUT", url, headers={"Content-Range": f"bytes */{size}"})
+        if r.status_code in (200, 201):
+            return r.json()
+        got = r.headers.get("Range", "")
+        return int(got.split("-")[1]) + 1 if got.startswith("bytes=") else 0
+
+    def resumable_put(self, url: str, offset: int, piece: bytes, size: int, mime: str = "application/octet-stream") -> dict | None:
+        """Sends one piece; the finished file's metadata comes back with the last one."""
+        r = self._request("PUT", url, content=piece, headers={"Content-Range": f"bytes {offset}-{offset + len(piece) - 1}/{size}", "Content-Type": mime})
+        return r.json() if r.status_code in (200, 201) else None
+
+    def resumable_upload(self, name: str, chunks: Iterable[bytes], size: int, app_properties: dict[str, str], mime: str = "application/octet-stream", parent: str = FOLDER) -> dict:
+        """Upload a whole file in pieces (the simple form: no resuming)."""
+        url = self.resumable_start(name, size, app_properties, parent, mime)
+        offset, last = 0, None
         for piece in chunks:
-            end = sent + len(piece) - 1
-            last = self._request("PUT", url, content=piece, headers={"Content-Range": f"bytes {sent}-{end}/{size}", "Content-Type": mime})
-            sent = end + 1
-        if last is None or last.status_code not in (200, 201):
+            last = self.resumable_put(url, offset, piece, size, mime)
+            offset += len(piece)
+        if last is None:
             raise DriveError("The upload did not finish.")
-        return last.json()
+        return last
+
+    def stream_media(self, file_id: str, piece: int = 1024 * 1024) -> Iterable[bytes]:
+        """A file's bytes in pieces (audio is too big to hold at once)."""
+        pause, token_tries = 1.0, 0
+        for attempt in range(self.attempts):
+            try:
+                with self.http.stream("GET", f"{self.base}/drive/v3/files/{file_id}", params={"alt": "media"}, headers={"Authorization": f"Bearer {self._token()}"}) as r:
+                    if r.status_code == 401 and token_tries == 0:
+                        token_tries += 1
+                        self.invalidate()
+                        continue
+                    if r.status_code >= 500 or r.status_code == 429:
+                        if attempt + 1 < self.attempts:
+                            self.sleep(pause)
+                            pause = min(pause * 2, 300)
+                            continue
+                        raise Unreachable(f"Google Drive keeps answering HTTP {r.status_code}.")
+                    if r.status_code == 401:
+                        raise AuthError("Google Drive needs you to sign in again.")
+                    if r.status_code >= 400:
+                        raise DriveError(f"Google Drive answered HTTP {r.status_code}.")
+                    yield from r.iter_bytes(piece)
+                    return
+            except httpx.TransportError as e:
+                raise Offline(str(e)) from e

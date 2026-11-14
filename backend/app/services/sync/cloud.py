@@ -16,7 +16,7 @@ from app.core.errors import AppError
 from app.db.models import SyncState, User
 from app.db.models.types import utcnow
 from app.services.sync import backup as backup_service
-from app.services.sync import crypto, secrets
+from app.services.sync import audio, crypto, secrets
 from app.services.sync.apply import apply_state
 from app.services.sync.export import build_state
 from app.services.sync.google import SCOPES, AuthError, Drive, GoogleError, OAuth, Tokens  # noqa: F401
@@ -389,25 +389,23 @@ def auto_backup_due(session: Session, user: User, now: datetime | None = None) -
 
 
 # ---------- storage and audio in Drive ----------
-AUDIO_QUERY = "appProperties has { key='kind' and value='audio' }"
-
-
 def storage(drive: Drive) -> dict:
-    """Drive's quota and what Chorus holds of it (the files of its app folder), audio apart."""
+    """Drive's quota and what Chorus holds of it: the hidden folder's files plus the song files in the visible "Chorus" folder (audio apart)."""
     q = drive.quota()
-    mine = drive.list(f"name contains '{ROOT}'")
-    audio = [f for f in mine if (f.get("appProperties") or {}).get("kind") == "audio"]
-    return {
-        "limit": q["limit"], "usage": q["usage"], "chorus": sum(int(f.get("size") or 0) for f in mine),
-        "audio_files": len(audio), "audio_bytes": sum(int(f.get("size") or 0) for f in audio),
-    }
+    hidden = sum(int(f.get("size") or 0) for f in drive.list(f"name contains '{ROOT}'"))
+    folder = audio.find_folder(drive)
+    songs = audio.remote_files(drive, folder["id"]) if folder else {}
+    audio_bytes = sum(int(f.get("size") or 0) for f in songs.values())
+    return {"limit": q["limit"], "usage": q["usage"], "chorus": hidden + audio_bytes, "audio_files": len(songs), "audio_bytes": audio_bytes}
 
 
 def remove_audio(session: Session, user: User, drive: Drive) -> dict:
-    """Deletes the audio files this app put in Drive and switches audio sync off. The songs stay on every device that has the file."""
-    for f in drive.list(AUDIO_QUERY):
-        drive.delete(f["id"])
+    """Deletes the song files this app put in the Chorus folder and switches audio sync off. The songs stay on every device that has the file."""
+    folder = audio.find_folder(drive)
+    if folder:
+        for f in audio.remote_files(drive, folder["id"]).values():
+            drive.delete(f["id"])
     st = ensure_state(session, user)
-    st.audio_enabled = False
+    st.audio_enabled, st.audio_upload, st.audio_error = False, None, None
     session.commit()
     return storage(drive)

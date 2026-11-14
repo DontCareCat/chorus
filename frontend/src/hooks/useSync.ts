@@ -46,7 +46,7 @@ export function useSync(say: Say) {
     const id = setTimeout(() => setWatching(false), WATCH_MS);
     return () => clearTimeout(id);
   }, [watching]);
-  const busy = status?.state === "syncing" || watching;
+  const busy = status?.state === "syncing" || !!status?.audio || watching; // (files moving: the progress row is kept fresh)
   useEffect(() => {
     const id = setInterval(() => void reload(), busy ? FAST : SLOW);
     return () => clearInterval(id);

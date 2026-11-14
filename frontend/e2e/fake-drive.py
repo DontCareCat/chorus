@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend" / "tests"))
-from fake_drive import FakeGoogle  # noqa: E402
+from fake_drive import FakeGoogle, Interrupted  # noqa: E402
 
 google = FakeGoogle()
 
@@ -34,7 +34,11 @@ class Handler(BaseHTTPRequestHandler):
         if google.offline:
             self.connection.close()
             return
-        status, headers, data = google.handle(self.command, f"http://{self.headers['Host']}{self.path}", dict(self.headers), body)
+        try:
+            status, headers, data = google.handle(self.command, f"http://{self.headers['Host']}{self.path}", dict(self.headers), body)
+        except Interrupted:
+            self.connection.close()
+            return
         self._send(status, headers, data)
 
     def _send(self, status, headers, data):
@@ -48,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
     def _fake(self, u, body):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == "/fake/files":
-            out = [{"id": f["id"], "name": f["name"], "appProperties": f["appProperties"], "size": len(f["content"])} for f in google.files.values()]
+            out = [{"id": f["id"], "name": f["name"], "appProperties": f["appProperties"], "size": len(f["content"]), "mimeType": f.get("mimeType", ""), "parents": f.get("parents", [])} for f in google.files.values()]
             return self._send(200, {"Content-Type": "application/json"}, json.dumps(out).encode())
         if u.path == "/fake/last-auth":
             return self._send(200, {"Content-Type": "application/json"}, json.dumps(google.last_auth).encode())
@@ -60,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
             google._store(None, {"name": q["name"], "parents": ["appDataFolder"], "appProperties": props}, body)
         if u.path == "/fake/set":
             for k, v in q.items():
-                setattr(google, k, int(v) if k == "approve_after" else v not in ("0", "", "false"))
+                setattr(google, k, int(v) if k in ("approve_after", "fail_put_after") else v not in ("0", "", "false"))
         if u.path == "/fake/revoke":
             google.revoke_refresh_tokens()
         return self._send(200, {"Content-Type": "application/json"}, b"{}")

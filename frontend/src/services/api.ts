@@ -457,6 +457,9 @@ export interface SyncStatusDto {
   enabled: boolean;
   audio_enabled: boolean;
   audio_cellular: boolean;
+  /** the audio transfer under way, if any */
+  audio: { direction: "up" | "down"; done: number; total: number; bytes_done: number; bytes_total: number; current: string } | null;
+  audio_error: "quota" | null;
   backups_enabled: boolean;
   backups_keep: number;
   /** the sync password step the account is at: set (first device), enter (another device), or none */

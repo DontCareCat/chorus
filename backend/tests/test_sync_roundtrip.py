@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -166,6 +167,7 @@ def test_edits_on_either_side_merge_by_clock(devs):
     sa, sb = by_hash(a, HASH_A), by_hash(b, HASH_A)
     sa.title = "from a"
     a.session.commit()
+    time.sleep(0.01)  # two devices' clocks in the same millisecond tie and the device id decides: the second edit must really be later
     sb.title = "from b"  # later: wins
     b.session.commit()
     a.sync_from(b)
@@ -246,6 +248,7 @@ def test_dictionary_with_review_state_and_examples(devs):
     assert eb.last_reviewed_at == NOW and eb.due_at == NOW + timedelta(minutes=10) and eb.user_id == b.user.id
     assert [(x.sentence, x.song_id is not None) for x in eb.examples] == [("Du hast ein Haus", True), ("Mein Haus", False)]
     # b edits the text later, a reviews the word again later still: text from b, schedule from a
+    time.sleep(0.01)
     eb.translation = "home"
     b.session.commit()
     ea.last_reviewed_at, ea.reps, ea.interval_seconds = NOW + timedelta(days=1), 2, 86400

@@ -147,6 +147,49 @@ const backend = (port, dir, extra) => run("uv", ["run", "python", "-m", "app.lau
   await shot(pb, "1280-6-b-connected");
   ok(!(await pb.textContent("#settings-sync")).includes("Use mobile data"), "no 'Use mobile data' on the web");
 
+  // ---------- audio: A's song file travels to B and becomes playable there
+  const folderOf = async () => (await fake("/fake/files")).find((f) => f.mimeType === "application/vnd.google-apps.folder");
+  const songFiles = async () => (await fake("/fake/files")).filter((f) => f.appProperties.sha256);
+  const waitFor = async (fn, ms = 40000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(400); } return null; };
+  await goSync(page, A);
+  ok((await page.textContent("#settings-sync")).includes("Off: only the song list travels."), "A: audio is off by default");
+  await page.click('#settings-sync button[role="switch"][aria-label="Sync audio files"]');
+  const up = await waitFor(async () => (await songFiles())[0]);
+  ok(!!up && up.name === "Band - Testlied.wav", `A: the song file went to Drive as '<artist> - <title>.<ext>' (${up && up.name})`);
+  const folder = await folderOf();
+  ok(folder && folder.name === "Chorus" && folder.appProperties.chorusFolder === "1" && up.parents[0] === folder.id && up.appProperties.size === String(up.size), "A: in a visible 'Chorus' folder, with sha256 and size on the file");
+  await goSync(pb, Bu);
+  await pb.click('#settings-sync button[role="switch"][aria-label="Sync audio files"]');
+  await pb.click('#settings-sync button:has-text("Sync now")').catch(() => {});
+  const arrived = await waitFor(async () => (await apiB("GET", "songs")).find((s) => s.title === "Testlied" && s.source !== "cloud" && s.available));
+  ok(!!arrived, "B: the cloud song received its file (it is no longer a cloud song)");
+  const [ra, rb] = await Promise.all([page.request.get(A + `api/songs/${(await api("GET", "songs"))[0].id}/audio`), pb.request.get(Bu + `api/songs/${arrived.id}/audio`)]);
+  ok(rb.status() === 200 && /audio|wav/.test(rb.headers()["content-type"] ?? "") && (await rb.body()).equals(await ra.body()), "B: the audio plays: /audio streams the same bytes A has");
+  await pb.goto(Bu + "#/"); await pb.waitForSelector(".song");
+  ok(!(await pb.textContent(".song")).includes("In the cloud"), "B: the library row no longer says 'In the cloud'");
+  await goSync(page, A);
+  await page.waitForSelector('#settings-sync [data-kind="quota"]');
+  ok((await page.textContent('#settings-sync [data-kind="quota"]')).includes("Chorus"), "A: the storage meter shows what Chorus holds");
+  await shot(page, "1280-audio-on");
+  // a second song while the Drive is full: the uploads stop, written
+  await page.request.post(A + "api/songs", { multipart: { file: { name: "Band - Zweites.wav", mimeType: "audio/wav", buffer: wav(4, 29) } } });
+  await fake("/fake/set?quota_full=1", { method: "POST" });
+  await api("POST", "sync/sync-now");
+  const full = await waitFor(async () => (await page.reload(), await page.waitForSelector("#settings-sync .scard-body"), (await page.textContent("#settings-sync")).includes("Your Google Drive is full")), 30000);
+  ok(!!full, "A: a full Drive is written down");
+  ok((await api("GET", "sync/status")).state === "quota", "A: (a full Drive stops the state upload too: the status line says so; the audio row's own text is covered by the unit tests)");
+  await shot(page, "1280-audio-drive-full");
+  await fake("/fake/set?quota_full=0", { method: "POST" });
+  // Remove audio from Drive (asks first): the files go, the switch turns off
+  await page.click('#settings-sync button:has-text("Remove audio")');
+  await page.waitForSelector(".confirm-actions .btn.danger");
+  ok((await page.textContent(".confirm-text")).includes("deleted from the Chorus folder in your Drive"), "Remove audio asks first with the §25b text");
+  await shot(page, "1280-remove-audio-confirm", ".dialog");
+  await page.click(".confirm-actions .btn.danger");
+  ok(!!(await waitFor(async () => (await songFiles()).length === 0)), "A: the song files are gone from the Chorus folder");
+  await page.waitForFunction(() => document.querySelector('#settings-sync button[aria-label="Sync audio files"]')?.getAttribute("aria-checked") === "false");
+  ok(true, "A: Sync audio files turned itself off");
+
   // ---------- A: backups sub-page
   await goSync(page, A);
   const rowText = await page.textContent('#settings-sync a.srow[data-kind="nav"]');

@@ -16,7 +16,7 @@ vi.mock("../hooks/useLayout", () => ({ useLayout: () => layout.value }));
 import { BackupsPage } from "./BackupsPage";
 
 const status = (p: Partial<SyncStatusDto> = {}): SyncStatusDto => ({
-  available: true, guest: false, connected: true, state: "synced", error_message: null, google_email: "ye@example.test", enabled: true, audio_enabled: false, audio_cellular: false, key_step: null,
+  available: true, guest: false, connected: true, state: "synced", error_message: null, google_email: "ye@example.test", enabled: true, audio_enabled: false, audio: null, audio_error: null, audio_cellular: false, key_step: null,
   key_created_by: null, connect_mode: "code", oauth_pending: false, backups_enabled: true, backups_keep: 10, device_id: "d1", device_name: "jelly", last_sync_at: null, last_backup_at: new Date().toISOString(), flow: null, ...p,
 });
 const mk = (id: string, ago: number, kind: SyncBackupDto["kind"], device = "Pixel 8"): SyncBackupDto => ({ id, name: id, created: new Date(Date.now() - ago).toISOString(), device, size: Math.round(1.8 * 1024 * 1024), auto: kind === "auto", kind });

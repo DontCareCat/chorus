@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.db.models import SyncState, User
 from app.db.models.types import utcnow
 from app.services.lyrics.lrclib import LrclibClient
-from app.services.sync import cloud, track
+from app.services.sync import audio, cloud, track
 from app.services.sync.google import AuthError, GoogleError
 from app.services.sync.lyrics_fetch import fill_lyrics
 
@@ -31,6 +31,7 @@ class SyncRunner:
         self.clock, self.debounce, self.interval, self.drive_options = clock, debounce, interval, drive_options or {}
         self.due: dict[int, float] = {}
         self.running: set[int] = set()
+        self.progress: dict[int, audio.Progress] = {}  # the audio transfer under way, by account
         self.failures: dict[int, int] = {}
         self._enabled_cache: set[int] = set()
         self._lock = threading.Lock()
@@ -97,6 +98,12 @@ class SyncRunner:
                 if delay is not None:
                     self.due.setdefault(user_id, self.clock() + delay)
 
+    def _progress(self, user_id: int, p: "audio.Progress | None") -> None:
+        if p is None:
+            self.progress.pop(user_id, None)
+        else:
+            self.progress[user_id] = audio.Progress(**p.__dict__)  # a copy: the status is read from another thread
+
     def _retry(self, user_id: int) -> float:
         n = self.failures[user_id] = self.failures.get(user_id, 0) + 1
         return min(RETRY_FIRST * 2 ** (n - 1), RETRY_MAX)
@@ -114,6 +121,8 @@ class SyncRunner:
             cloud.run_round(session, user, drive, lyrics)
             if cloud.auto_backup_due(session, user):
                 cloud.create_backup(session, user, drive, auto=True)
+            if st.key_state == "ready":
+                audio.sync_audio(session, user, drive, lambda p: self._progress(user.id, p), self._stop.is_set)
             self.failures.pop(user.id, None)
             return self.interval
         except AuthError as e:

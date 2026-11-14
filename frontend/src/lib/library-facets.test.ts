@@ -47,3 +47,18 @@ describe("YouTube filter", () => {
     expect(visibleSongs(yt, { ...all, status: "youtube" }).map((x) => x.id)).toEqual([1, 3]);
   });
 });
+
+describe("cloud songs", () => {
+  const songs = [
+    { id: 1, language: "de", lyrics_status: "found", available: true },
+    { id: 2, language: "de", lyrics_status: "not_found", available: true },
+    { id: 3, language: "de", lyrics_status: "pending", available: false, source: "cloud" },
+  ];
+  const o = (status: "all" | "ready" | "missing") => ({ status, language: "all", matches: () => true, duplicateIds: new Set<number>() });
+  it("are not counted or listed under Needs lyrics", () => {
+    expect(facetCounts(songs, o("all")).status).toMatchObject({ all: 3, ready: 1, missing: 1 });
+    expect(visibleSongs(songs, o("missing")).map((s) => s.id)).toEqual([2]);
+    expect(visibleSongs(songs, o("ready")).map((s) => s.id)).toEqual([1]);
+    expect(visibleSongs(songs, o("all")).map((s) => s.id)).toEqual([1, 2, 3]);
+  });
+});

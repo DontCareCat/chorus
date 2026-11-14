@@ -52,6 +52,8 @@ def upgrade() -> None:
         sa.Column("last_sync_at", UTCDateTime(), nullable=True),
         sa.Column("last_error", sa.Text(), nullable=True),  # JSON {kind, message, since}
         sa.Column("audio_cellular", sa.Boolean(), nullable=False, server_default="0"),
+        sa.Column("audio_upload", sa.Text(), nullable=True),  # JSON {sha, size, url}: the upload that was interrupted, to go on with
+        sa.Column("audio_error", sa.String(16), nullable=True),  # quota: Drive is full, uploads stopped
         sa.Column("data_key_enc", sa.Text(), nullable=True),  # the unwrapped data key, encrypted like the refresh token (see services/sync/crypto.py)
         sa.Column("key_id", sa.String(16), nullable=True),
         sa.Column("key_info", sa.Text(), nullable=True),  # JSON {device, at}: who made the sync password and when (shown when another device is asked for it)

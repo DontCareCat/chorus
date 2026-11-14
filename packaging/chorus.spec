@@ -32,6 +32,7 @@ hiddenimports = (
     + collect_submodules("sqlalchemy.dialects.sqlite")
     + collect_submodules("sqlalchemy.dialects.mysql")
     + ["pymysql"]
+    + ["cryptography.hazmat.bindings._rust", "cryptography.hazmat.primitives.ciphers.aead", "cryptography.hazmat.primitives.kdf.scrypt"]  # sync's encryption (the rest is found by PyInstaller's own hook)
 )
 if not linux:  # the tray exists on Windows and macOS only
     hiddenimports += collect_submodules("pystray")

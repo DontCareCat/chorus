@@ -15,7 +15,7 @@ import { ProgressRow, StatusRow, StorageRow, SyncSection } from "./SyncSection";
 
 const base: SyncStatusDto = {
   available: true, guest: false, connected: false, state: "disconnected", error_message: null, google_email: null, enabled: false, audio_enabled: false, backups_enabled: false,
-  audio_cellular: false, key_step: null, key_created_by: null, connect_mode: "code", oauth_pending: false, backups_keep: 10, device_id: "d1", device_name: "jelly", last_sync_at: null, last_backup_at: null, flow: null,
+  audio: null, audio_error: null, audio_cellular: false, key_step: null, key_created_by: null, connect_mode: "code", oauth_pending: false, backups_keep: 10, device_id: "d1", device_name: "jelly", last_sync_at: null, last_backup_at: null, flow: null,
 };
 const connected = (p: Partial<SyncStatusDto> = {}): SyncStatusDto => ({
   ...base, connected: true, state: "synced", google_email: "ye@example.test", enabled: true, backups_enabled: true, last_sync_at: new Date(Date.now() - 2 * 60_000).toISOString(),
@@ -385,5 +385,28 @@ describe("audio files on the web", () => {
     expect(screen.getByText("Where song files go")).not.toBeNull();
     expect(screen.getByText("To a “Chorus” folder you can see in your Drive, and into this server’s library.")).not.toBeNull();
     expect(screen.queryByText("Use mobile data")).toBeNull();
+  });
+});
+
+describe("audio transfer", () => {
+  it("shows the progress row while files move and the amount under the bar", async () => {
+    await show(connected({ audio_enabled: true, audio: { direction: "up", done: 12, total: 48, bytes_done: 1.2 * 1024 ** 3, bytes_total: 3.4 * 1024 ** 3, current: "Paper Lanterns · 23 MB" } }));
+    const bar = await screen.findByRole("progressbar");
+    expect(bar.getAttribute("aria-valuetext")).toBe("12 of 48 songs, 1.2 GB of 3.4 GB");
+    expect(screen.getByText("Uploading audio")).not.toBeNull();
+    expect(screen.getByText("Now: Paper Lanterns · 23 MB")).not.toBeNull();
+    expect(bar.getAttribute("aria-valuenow")).toBe("35");
+  });
+  it("says Downloading when files come in, and shows nothing when idle", async () => {
+    await show(connected({ audio_enabled: true, audio: { direction: "down", done: 3, total: 9, bytes_done: 64e6, bytes_total: 210e6, current: "Río de papel · 9 MB" } }));
+    expect(screen.getByText("Downloading audio")).not.toBeNull();
+    cleanup();
+    await show(connected({ audio_enabled: true }));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+  it("stops with a written reason when the Drive is full, above the meter", async () => {
+    await show(connected({ audio_enabled: true, audio_error: "quota" }));
+    expect(screen.getByText("Your Google Drive is full")).not.toBeNull();
+    expect(screen.getByText("Audio uploads have stopped. Everything else keeps syncing.")).not.toBeNull();
   });
 });
