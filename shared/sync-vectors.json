@@ -1,0 +1,1512 @@
+{
+ "comment": "Merge cases for cloud sync (plan 0.3.0 §4), shared by the Python and TypeScript tests. Each case: `local` = this device's state, `remotes` = the others' states, `expected` = the merged {records, tombstones} (kinds or entities left out are empty). Stamps are hybrid logical clocks `<ISO ms>-<counter hex>-<deviceId>`; a never-edited record is stamped `1970-01-01T00:00:00.000Z-0000-`. `syncedSettings` is the list of settings that travel. Merging must give the same result whichever device is local and whatever order the remotes come in, and merging the result again must change nothing.",
+ "syncedSettings": [
+  "allow_unsynchronized_lyrics",
+  "auto_fetch_lyrics",
+  "default_language",
+  "default_queue_difficulty",
+  "queue_autoplay",
+  "queue_fade",
+  "queue_fade_seconds",
+  "lyrics_timeout_minutes",
+  "auto_pick_closest",
+  "auto_detect_language",
+  "auto_fetch_covers",
+  "translation_enabled",
+  "youtube_enabled"
+ ],
+ "cases": [
+  {
+   "name": "the later change wins (remote newer)",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "kind": "file",
+       "title": "Old",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:05:00.000Z-0000-b",
+        "kind": "file",
+        "title": "New",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:05:00.000Z-0000-b",
+       "kind": "file",
+       "title": "New",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "the later change wins (local newer)",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:09:00.000Z-0000-a",
+       "kind": "file",
+       "title": "Mine",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:05:00.000Z-0000-b",
+        "kind": "file",
+        "title": "Theirs",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:09:00.000Z-0000-a",
+       "kind": "file",
+       "title": "Mine",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "same millisecond and counter: the greater device id wins on every device",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:03:00.000Z-0000-a",
+       "kind": "file",
+       "title": "From a",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:03:00.000Z-0000-b",
+        "kind": "file",
+        "title": "From b",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:03:00.000Z-0000-b",
+       "kind": "file",
+       "title": "From b",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "same millisecond: the higher counter beats the device id",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:03:00.000Z-0001-a",
+       "kind": "file",
+       "title": "Counter 1",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "z",
+     "schema": 1,
+     "records": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:03:00.000Z-0000-z",
+        "kind": "file",
+        "title": "Counter 0",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:03:00.000Z-0001-a",
+       "kind": "file",
+       "title": "Counter 1",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "a song only another device has is added; a never-edited song loses to any edit",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "1970-01-01T00:00:00.000Z-0000-",
+       "kind": "file",
+       "title": "Tag title",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:01:00.000Z-0000-b",
+        "kind": "file",
+        "title": "Edited",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       },
+       "youtube:dQw4w9WgXcQ": {
+        "updated_at": "1970-01-01T00:00:00.000Z-0000-",
+        "kind": "youtube",
+        "title": "Clip",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": "Chan",
+        "file_name": null
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-b",
+       "kind": "file",
+       "title": "Edited",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      },
+      "youtube:dQw4w9WgXcQ": {
+       "updated_at": "1970-01-01T00:00:00.000Z-0000-",
+       "kind": "youtube",
+       "title": "Clip",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": "Chan",
+       "file_name": null
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "a removal after the last edit removes the song, its lyrics choice and its timing edit",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "kind": "file",
+       "title": "Du hast",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     },
+     "lyrics": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "source": "lrclib",
+       "external_id": "7",
+       "is_synced": true
+      }
+     },
+     "timing": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:02:00.000Z-0000-a",
+       "times": [
+        1.0,
+        null
+       ]
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {},
+     "tombstones": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": "2026-11-14T10:05:00.000Z-0000-b"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "records": {},
+    "tombstones": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": "2026-11-14T10:05:00.000Z-0000-b"
+     }
+    }
+   }
+  },
+  {
+   "name": "an edit after the removal keeps the song and drops the tombstone",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:08:00.000Z-0000-a",
+       "kind": "file",
+       "title": "Edited later",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {},
+     "tombstones": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": "2026-11-14T10:05:00.000Z-0000-b"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:08:00.000Z-0000-a",
+       "kind": "file",
+       "title": "Edited later",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   }
+  },
+  {
+   "name": "the removal wins an exact tie with the edit",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:05:00.000Z-0000-b",
+       "kind": "file",
+       "title": "Du hast",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {},
+     "tombstones": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": "2026-11-14T10:05:00.000Z-0000-b"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "records": {},
+    "tombstones": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": "2026-11-14T10:05:00.000Z-0000-b"
+     }
+    }
+   }
+  },
+  {
+   "name": "of two deletions the later one is kept",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {},
+    "tombstones": {
+     "dictionary": {
+      "de:haus": "2026-11-14T10:02:00.000Z-0000-a"
+     },
+     "playlists": {
+      "rock": "2026-11-14T10:09:00.000Z-0000-a"
+     }
+    }
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {},
+     "tombstones": {
+      "dictionary": {
+       "de:haus": "2026-11-14T10:06:00.000Z-0000-b"
+      },
+      "playlists": {
+       "rock": "2026-11-14T10:04:00.000Z-0000-b"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "records": {},
+    "tombstones": {
+     "dictionary": {
+      "de:haus": "2026-11-14T10:06:00.000Z-0000-b"
+     },
+     "playlists": {
+      "rock": "2026-11-14T10:09:00.000Z-0000-a"
+     }
+    }
+   }
+  },
+  {
+   "name": "lyrics choice and timing edit are last-writer-wins each on its own stamp",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "lyrics": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "source": "lrclib",
+       "external_id": "7",
+       "is_synced": true
+      }
+     },
+     "timing": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:07:00.000Z-0000-a",
+       "times": [
+        1.5,
+        3.0
+       ]
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "lyrics": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:04:00.000Z-0000-b",
+        "source": "upload",
+        "external_id": null,
+        "is_synced": true,
+        "lines": [
+         [
+          1.0,
+          2.0,
+          "Du"
+         ],
+         [
+          2.0,
+          null,
+          "hast"
+         ]
+        ]
+       }
+      },
+      "timing": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:03:00.000Z-0000-b",
+        "times": null
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "lyrics": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:04:00.000Z-0000-b",
+       "source": "upload",
+       "external_id": null,
+       "is_synced": true,
+       "lines": [
+        [
+         1.0,
+         2.0,
+         "Du"
+        ],
+        [
+         2.0,
+         null,
+         "hast"
+        ]
+       ]
+      }
+     },
+     "timing": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:07:00.000Z-0000-a",
+       "times": [
+        1.5,
+        3.0
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "a word: the text follows updated_at, the review state follows the later last_reviewed_at",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "dictionary": {
+      "de:haus": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "language": "de",
+       "word": "haus",
+       "surface": "Haus",
+       "lemma": null,
+       "article": "das",
+       "translation": "house (local, older text)",
+       "translation_language": "en",
+       "pos": "noun",
+       "zipf": 5.1,
+       "source": "game",
+       "meaning_edited": false,
+       "suspended": false,
+       "added_at": "2026-11-01T08:00:00.000Z",
+       "examples": [],
+       "review": {
+        "due_at": "2026-11-14T20:00:00.000Z",
+        "interval_seconds": 86400,
+        "reps": 5,
+        "lapses": 0,
+        "introduced_at": null,
+        "last_reviewed_at": "2026-11-13T20:00:00.000Z"
+       }
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "dictionary": {
+       "de:haus": {
+        "updated_at": "2026-11-14T10:06:00.000Z-0000-b",
+        "language": "de",
+        "word": "haus",
+        "surface": "Haus",
+        "lemma": null,
+        "article": "das",
+        "translation": "home (remote, newer text)",
+        "translation_language": "en",
+        "pos": "noun",
+        "zipf": 5.1,
+        "source": "game",
+        "meaning_edited": false,
+        "suspended": false,
+        "added_at": "2026-11-01T08:00:00.000Z",
+        "examples": [],
+        "review": {
+         "due_at": "2026-11-10T09:01:00.000Z",
+         "interval_seconds": 60,
+         "reps": 1,
+         "lapses": 0,
+         "introduced_at": null,
+         "last_reviewed_at": "2026-11-10T09:00:00.000Z"
+        }
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "dictionary": {
+      "de:haus": {
+       "updated_at": "2026-11-14T10:06:00.000Z-0000-b",
+       "language": "de",
+       "word": "haus",
+       "surface": "Haus",
+       "lemma": null,
+       "article": "das",
+       "translation": "home (remote, newer text)",
+       "translation_language": "en",
+       "pos": "noun",
+       "zipf": 5.1,
+       "source": "game",
+       "meaning_edited": false,
+       "suspended": false,
+       "added_at": "2026-11-01T08:00:00.000Z",
+       "examples": [],
+       "review": {
+        "due_at": "2026-11-14T20:00:00.000Z",
+        "interval_seconds": 86400,
+        "reps": 5,
+        "lapses": 0,
+        "introduced_at": null,
+        "last_reviewed_at": "2026-11-13T20:00:00.000Z"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "a word reviewed on one device only takes that review (never reviewed = null loses)",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "dictionary": {
+      "de:haus": {
+       "updated_at": "2026-11-14T10:02:00.000Z-0000-a",
+       "language": "de",
+       "word": "haus",
+       "surface": "Haus",
+       "lemma": null,
+       "article": "das",
+       "translation": "house",
+       "translation_language": "en",
+       "pos": "noun",
+       "zipf": 5.1,
+       "source": "game",
+       "meaning_edited": false,
+       "suspended": false,
+       "added_at": "2026-11-01T08:00:00.000Z",
+       "examples": [],
+       "review": {
+        "due_at": null,
+        "interval_seconds": 0,
+        "reps": 0,
+        "lapses": 0,
+        "introduced_at": null,
+        "last_reviewed_at": null
+       }
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "dictionary": {
+       "de:haus": {
+        "updated_at": "2026-11-14T10:01:00.000Z-0000-b",
+        "language": "de",
+        "word": "haus",
+        "surface": "Haus",
+        "lemma": null,
+        "article": "das",
+        "translation": "house",
+        "translation_language": "en",
+        "pos": "noun",
+        "zipf": 5.1,
+        "source": "game",
+        "meaning_edited": false,
+        "suspended": false,
+        "added_at": "2026-11-01T08:00:00.000Z",
+        "examples": [],
+        "review": {
+         "due_at": null,
+         "interval_seconds": 600,
+         "reps": 2,
+         "lapses": 0,
+         "introduced_at": null,
+         "last_reviewed_at": "2026-11-12T08:00:00.000Z"
+        }
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "dictionary": {
+      "de:haus": {
+       "updated_at": "2026-11-14T10:02:00.000Z-0000-a",
+       "language": "de",
+       "word": "haus",
+       "surface": "Haus",
+       "lemma": null,
+       "article": "das",
+       "translation": "house",
+       "translation_language": "en",
+       "pos": "noun",
+       "zipf": 5.1,
+       "source": "game",
+       "meaning_edited": false,
+       "suspended": false,
+       "added_at": "2026-11-01T08:00:00.000Z",
+       "examples": [],
+       "review": {
+        "due_at": null,
+        "interval_seconds": 600,
+        "reps": 2,
+        "lapses": 0,
+        "introduced_at": null,
+        "last_reviewed_at": "2026-11-12T08:00:00.000Z"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "a word changed after it was deleted comes back; one deleted after the change stays deleted",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "dictionary": {
+      "de:haus": {
+       "updated_at": "2026-11-14T10:08:00.000Z-0000-a",
+       "language": "de",
+       "word": "haus",
+       "surface": "Haus",
+       "lemma": null,
+       "article": "das",
+       "translation": "house",
+       "translation_language": "en",
+       "pos": "noun",
+       "zipf": 5.1,
+       "source": "game",
+       "meaning_edited": false,
+       "suspended": false,
+       "added_at": "2026-11-01T08:00:00.000Z",
+       "examples": [],
+       "review": {
+        "due_at": null,
+        "interval_seconds": 0,
+        "reps": 0,
+        "lapses": 0,
+        "introduced_at": null,
+        "last_reviewed_at": null
+       }
+      },
+      "de:baum": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "language": "de",
+       "word": "baum",
+       "surface": "Haus",
+       "lemma": null,
+       "article": "das",
+       "translation": "tree",
+       "translation_language": "en",
+       "pos": "noun",
+       "zipf": 5.1,
+       "source": "game",
+       "meaning_edited": false,
+       "suspended": false,
+       "added_at": "2026-11-01T08:00:00.000Z",
+       "examples": [],
+       "review": {
+        "due_at": null,
+        "interval_seconds": 0,
+        "reps": 0,
+        "lapses": 0,
+        "introduced_at": null,
+        "last_reviewed_at": null
+       }
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {},
+     "tombstones": {
+      "dictionary": {
+       "de:haus": "2026-11-14T10:05:00.000Z-0000-b",
+       "de:baum": "2026-11-14T10:05:00.000Z-0000-b"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "records": {
+     "dictionary": {
+      "de:haus": {
+       "updated_at": "2026-11-14T10:08:00.000Z-0000-a",
+       "language": "de",
+       "word": "haus",
+       "surface": "Haus",
+       "lemma": null,
+       "article": "das",
+       "translation": "house",
+       "translation_language": "en",
+       "pos": "noun",
+       "zipf": 5.1,
+       "source": "game",
+       "meaning_edited": false,
+       "suspended": false,
+       "added_at": "2026-11-01T08:00:00.000Z",
+       "examples": [],
+       "review": {
+        "due_at": null,
+        "interval_seconds": 0,
+        "reps": 0,
+        "lapses": 0,
+        "introduced_at": null,
+        "last_reviewed_at": null
+       }
+      }
+     }
+    },
+    "tombstones": {
+     "dictionary": {
+      "de:baum": "2026-11-14T10:05:00.000Z-0000-b"
+     }
+    }
+   }
+  },
+  {
+   "name": "a playlist is taken whole from the device that changed it last (members and order)",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "playlists": {
+      "rock": {
+       "updated_at": "2026-11-14T10:02:00.000Z-0000-a",
+       "name": "Rock",
+       "songs": [
+        "audio:abababababababababababababababababababababababababababababababab",
+        "youtube:dQw4w9WgXcQ"
+       ]
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "playlists": {
+       "rock": {
+        "updated_at": "2026-11-14T10:05:00.000Z-0000-b",
+        "name": "rock",
+        "songs": [
+         "youtube:dQw4w9WgXcQ"
+        ]
+       },
+       "pop": {
+        "updated_at": "2026-11-14T10:01:00.000Z-0000-b",
+        "name": "Pop",
+        "songs": [
+         "audio:abababababababababababababababababababababababababababababababab"
+        ]
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "playlists": {
+      "rock": {
+       "updated_at": "2026-11-14T10:05:00.000Z-0000-b",
+       "name": "rock",
+       "songs": [
+        "youtube:dQw4w9WgXcQ"
+       ]
+      },
+      "pop": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-b",
+       "name": "Pop",
+       "songs": [
+        "audio:abababababababababababababababababababababababababababababababab"
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "settings merge per key, and device-only keys never come in",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "settings": {
+      "queue_fade": {
+       "updated_at": "2026-11-14T10:05:00.000Z-0000-a",
+       "value": true
+      },
+      "queue_fade_seconds": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "value": 4
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "settings": {
+       "queue_fade": {
+        "updated_at": "2026-11-14T10:02:00.000Z-0000-b",
+        "value": false
+       },
+       "queue_fade_seconds": {
+        "updated_at": "2026-11-14T10:06:00.000Z-0000-b",
+        "value": 8
+       },
+       "library_dirs": {
+        "updated_at": "2026-11-14T10:09:00.000Z-0000-b",
+        "value": [
+         "/home/b/Music"
+        ]
+       },
+       "sync_enabled": {
+        "updated_at": "2026-11-14T10:09:00.000Z-0000-b",
+        "value": true
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "settings": {
+      "queue_fade": {
+       "updated_at": "2026-11-14T10:05:00.000Z-0000-a",
+       "value": true
+      },
+      "queue_fade_seconds": {
+       "updated_at": "2026-11-14T10:06:00.000Z-0000-b",
+       "value": 8
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "the profile is last-writer-wins",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "profile": {
+      "me": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "display_name": "Ye",
+       "daily_card_limit": 0,
+       "translation_language": "en",
+       "dictionary_mode": "auto"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "profile": {
+       "me": {
+        "updated_at": "2026-11-14T10:02:00.000Z-0000-b",
+        "display_name": "Ye",
+        "daily_card_limit": 20,
+        "translation_language": "ru",
+        "dictionary_mode": "auto"
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "profile": {
+      "me": {
+       "updated_at": "2026-11-14T10:02:00.000Z-0000-b",
+       "display_name": "Ye",
+       "daily_card_limit": 20,
+       "translation_language": "ru",
+       "dictionary_mode": "auto"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "games are insert-only: every game is kept once, none ever conflicts",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "games": {
+      "11111111-1111-1111-1111-111111111111": {
+       "song_key": "audio:abababababababababababababababababababababababababababababababab",
+       "language": "de",
+       "difficulty": "easy",
+       "mode": "choice",
+       "question_version": 1,
+       "started_at": "2026-11-12T10:00:00.000Z",
+       "finished_at": "2026-11-12T10:03:00.000Z",
+       "score": 120,
+       "correct_count": 12,
+       "streak": 12,
+       "multiplier": 4,
+       "best_multiplier": 4
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "games": {
+       "11111111-1111-1111-1111-111111111111": {
+        "song_key": "audio:abababababababababababababababababababababababababababababababab",
+        "language": "de",
+        "difficulty": "easy",
+        "mode": "choice",
+        "question_version": 1,
+        "started_at": "2026-11-12T10:00:00.000Z",
+        "finished_at": "2026-11-12T10:03:00.000Z",
+        "score": 120,
+        "correct_count": 12,
+        "streak": 12,
+        "multiplier": 4,
+        "best_multiplier": 4
+       },
+       "22222222-2222-2222-2222-222222222222": {
+        "song_key": "audio:abababababababababababababababababababababababababababababababab",
+        "language": "de",
+        "difficulty": "hard",
+        "mode": "choice",
+        "question_version": 1,
+        "started_at": "2026-11-13T10:00:00.000Z",
+        "finished_at": "2026-11-13T10:03:00.000Z",
+        "score": 80,
+        "correct_count": 12,
+        "streak": 12,
+        "multiplier": 4,
+        "best_multiplier": 4
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "games": {
+      "11111111-1111-1111-1111-111111111111": {
+       "song_key": "audio:abababababababababababababababababababababababababababababababab",
+       "language": "de",
+       "difficulty": "easy",
+       "mode": "choice",
+       "question_version": 1,
+       "started_at": "2026-11-12T10:00:00.000Z",
+       "finished_at": "2026-11-12T10:03:00.000Z",
+       "score": 120,
+       "correct_count": 12,
+       "streak": 12,
+       "multiplier": 4,
+       "best_multiplier": 4
+      },
+      "22222222-2222-2222-2222-222222222222": {
+       "song_key": "audio:abababababababababababababababababababababababababababababababab",
+       "language": "de",
+       "difficulty": "hard",
+       "mode": "choice",
+       "question_version": 1,
+       "started_at": "2026-11-13T10:00:00.000Z",
+       "finished_at": "2026-11-13T10:03:00.000Z",
+       "score": 80,
+       "correct_count": 12,
+       "streak": 12,
+       "multiplier": 4,
+       "best_multiplier": 4
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "a state written by a newer schema is skipped whole",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "kind": "file",
+       "title": "Mine",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 2,
+     "records": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:09:00.000Z-0000-b",
+        "kind": "file",
+        "title": "From the future",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       },
+       "youtube:dQw4w9WgXcQ": {
+        "updated_at": "2026-11-14T10:09:00.000Z-0000-b",
+        "kind": "youtube",
+        "title": "Du hast",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       }
+      }
+     },
+     "tombstones": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": "2026-11-14T10:09:00.000Z-0000-b"
+      }
+     }
+    },
+    {
+     "deviceId": "c",
+     "schema": 1,
+     "records": {
+      "songs": {
+       "youtube:dQw4w9WgXcQ": {
+        "updated_at": "2026-11-14T10:02:00.000Z-0000-c",
+        "kind": "youtube",
+        "title": "Clip",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:01:00.000Z-0000-a",
+       "kind": "file",
+       "title": "Mine",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      },
+      "youtube:dQw4w9WgXcQ": {
+       "updated_at": "2026-11-14T10:02:00.000Z-0000-c",
+       "kind": "youtube",
+       "title": "Clip",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "three devices: the result does not depend on who is local",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:02:00.000Z-0000-a",
+       "kind": "file",
+       "title": "a",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     }
+    },
+    "tombstones": {
+     "playlists": {
+      "old": "2026-11-14T10:01:00.000Z-0000-a"
+     }
+    }
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:04:00.000Z-0000-b",
+        "kind": "file",
+        "title": "b",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       }
+      }
+     },
+     "tombstones": {}
+    },
+    {
+     "deviceId": "c",
+     "schema": 1,
+     "records": {
+      "songs": {
+       "audio:abababababababababababababababababababababababababababababababab": {
+        "updated_at": "2026-11-14T10:03:00.000Z-0000-c",
+        "kind": "file",
+        "title": "c",
+        "artist": "Rammstein",
+        "album": null,
+        "language": "de",
+        "language_source": "default",
+        "lyrics_offset": 0.0,
+        "duration": 234.5,
+        "youtube_channel": null,
+        "file_name": "du-hast.mp3"
+       }
+      },
+      "playlists": {
+       "old": {
+        "updated_at": "2026-11-14T10:02:00.000Z-0000-c",
+        "name": "Old",
+        "songs": []
+       }
+      }
+     },
+     "tombstones": {}
+    }
+   ],
+   "expected": {
+    "records": {
+     "songs": {
+      "audio:abababababababababababababababababababababababababababababababab": {
+       "updated_at": "2026-11-14T10:04:00.000Z-0000-b",
+       "kind": "file",
+       "title": "b",
+       "artist": "Rammstein",
+       "album": null,
+       "language": "de",
+       "language_source": "default",
+       "lyrics_offset": 0.0,
+       "duration": 234.5,
+       "youtube_channel": null,
+       "file_name": "du-hast.mp3"
+      }
+     },
+     "playlists": {
+      "old": {
+       "updated_at": "2026-11-14T10:02:00.000Z-0000-c",
+       "name": "Old",
+       "songs": []
+      }
+     }
+    },
+    "tombstones": {}
+   }
+  }
+ ]
+}
