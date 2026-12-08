@@ -1,5 +1,12 @@
 # Changelog
 
+## Beta 0.3.1 follow-up (0.3.1-beta.2): the question line is big again, the sung line has the yellow bar, typing waits too
+- Lyric window: the question's line is drawn at full size (phone 17, tablet 20, else 18 px) and every other line is the same layout scaled to 82% (a transform on `.lw-text`, origin on the first baseline), so the question line never rewraps or moves anything when it becomes or stops being the question, and smaller lines leave room on the right. One 320 ms compositor-only transition.
+- The line being sung has a pale yellow bar on its left and a brighter timecode (no grey band); the question line has no bar.
+- Wait for the right answer works in typing games: a wrong word keeps the question (the field unlocks with the text selected, shakes and flashes red); a retry at least almost right (full or partial, judged on the device by the server's rules, `game/matching.ts`) moves on. Only the first answer is sent and scored. Settings help updated.
+- No message after a wrong answer in wait mode (the "Not this one" toast and the toast kind `miss` are gone).
+- Tests: `game/matching.test.ts`, typing cases in `useGame.test.tsx`, CSS guards; e2e `line-stable.cjs` (layout offsets of rows, words and slots unchanged while the question moves, drawn positions = layout x scale; phone, on its side, tablet portrait, PC; Latin, Cyrillic, Ye's tablet lines), `wait-right.cjs` (no message, typing wait).
+
 ## Beta 0.3.1: answers that fit, wait for the right answer, a steady question line, a yellow playhead
 - Answer buttons: no number circle at phone size (keys 1-4 still work; tablets and PC keep the circles). The word stays on one line and shrinks to fit, down to 72% of its size (useFitLine); it never hyphenates, and only below the minimum wraps at spaces or between letters. The letter-count rule (`data-long`) is gone.
 - Settings > Game > **Wait for the right answer** (off by default, on this device): in multiple-choice games a wrong pick shakes, then turns red and dim and drops out; the question stays (the right word is not shown, the blank stays open) and the song waits at the end of the line until the right word is picked. Only the first pick is sent and scored (a wrong one: 0 points, multiplier back to x1); later picks score nothing and cost nothing. Typing games ignore it.

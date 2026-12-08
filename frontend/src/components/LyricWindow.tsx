@@ -75,7 +75,7 @@ const LyricLine = memo(function LyricLine({ line: l, d, synced, playing, follow,
   const body = (
     <>
       <time>{synced ? timecode(l.startTime) : ""}</time>
-      <span>
+      <span className="lw-text">
         {l.parts.map((p, k) =>
           p.kind === "text" ? (
             <span key={k}>{words(p.text)}</span>

@@ -63,7 +63,7 @@ export function GamePage({ publicId }: { publicId: string }) {
 }
 
 function GameScreen({ game }: { game: GameDto }) {
-  const waitRight = useWaitRight().on && game.mode !== "typing";
+  const waitRight = useWaitRight().on;
   const g = useGame(game, { waitRight });
   const layout = useLayout();
   const { focus: lyricFocus } = useLyricFocus();
@@ -90,7 +90,7 @@ function GameScreen({ game }: { game: GameDto }) {
   const [manualFocus, setManualFocus] = useState<number | null>(null);
   const [, setFrame] = useState(0);
   const [lastAnswered, setLastAnswered] = useState<number | null>(null);
-  const [flash, setFlash] = useState<number | null>(null); // the question whose blank flashes red for a wrong pick (wait for the right answer)
+  const [flash, setFlash] = useState<number | null>(null); // the question whose blank (and typing field) flashes red for a wrong answer (wait for the right answer)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Seconds the game has waited for an answer since the last one (the multiplier loses a level per 5 s of it).
   const waited = useRef(0);
@@ -108,9 +108,9 @@ function GameScreen({ game }: { game: GameDto }) {
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [hintToast, setHintToast] = useToast(3500);
   /** A short remark to the player: a floating toast on a phone, the answer line / keyboard line elsewhere. */
-  const showHint = useCallback((text: string, kind: "ok" | "miss" = "ok") => {
+  const showHint = useCallback((text: string) => {
     setHint(text);
-    setHintToast({ kind, text });
+    setHintToast({ kind: "ok", text });
     clearTimeout(hintTimer.current);
     hintTimer.current = setTimeout(() => setHint(null), 3500);
   }, [setHintToast]);
@@ -254,12 +254,12 @@ function GameScreen({ game }: { game: GameDto }) {
         clearTimeout(lastTimer.current);
         lastTimer.current = setTimeout(() => setLastAnswered(null), LAST_ANSWER_MS);
       };
-      // Wait for the right answer: a wrong pick keeps the question (its option turns red and drops out, the blank flashes); the game moves on at the right word
+      // Wait for the right answer: a wrong answer keeps the question (the option turns red and drops out, or the typing field shakes; the blank
+      // flashes; no message: that says enough); the game moves on at the right word
       const missed = () => {
         setFlash(q.id);
         clearTimeout(flashTimer.current);
         flashTimer.current = setTimeout(() => setFlash(null), 360);
-        showHint(en.game.tryAgain, "miss");
       };
       // The server scores the answer: "ahead" from where the audio is, the multiplier from how long the game waited.
       g.answer(q.id, given, { position: playback.controller?.positionForAnswer() ?? engine?.getCurrentTime() ?? null, waited: waited.current }, () => {
@@ -269,7 +269,7 @@ function GameScreen({ game }: { game: GameDto }) {
       waited.current = 0;
       if (!waitRight) advance();
     },
-    [g, playback, engine, windowLines, currentLine, waitRight, showHint],
+    [g, playback, engine, windowLines, currentLine, waitRight],
   );
 
   // Keyboard: 1–4 answer, Space plays/pauses, arrows seek, ↑/↓ volume, M mutes.
@@ -430,6 +430,7 @@ function GameScreen({ game }: { game: GameDto }) {
       typing={game.mode === "typing"}
       onSubmit={onSubmit}
       tried={g.tries.get(focusedQ.id)}
+      missed={flash !== null && flash === focusedQ.id}
     />
   ) : (
     <p className="notice">{en.game.notFound}</p>

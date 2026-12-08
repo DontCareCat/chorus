@@ -167,7 +167,7 @@ nav.thumbs { --thumb-bg: var(--fill); }
 .float-toast[data-pill] { padding: 10px 16px; border-radius: var(--r-pill); }
 .toast-icon { flex: none; display: inline-grid; font-size: 20px; }
 .float-toast[data-kind="ok"] .toast-icon { color: var(--correct); }
-.float-toast[data-kind="error"] .toast-icon, .float-toast[data-kind="miss"] .toast-icon { color: var(--wrong); }
+.float-toast[data-kind="error"] .toast-icon { color: var(--wrong); }
 .float-toast[data-kind="progress"] .toast-icon { color: var(--accent); }
 .toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .toast-x { flex: none; width: 32px; height: 32px; margin: -6px -6px -6px 0; display: grid; place-items: center; border: none; border-radius: 50%; background: transparent; color: var(--text-2); font-size: 20px; }
@@ -399,16 +399,20 @@ button.tag { cursor: pointer; font-family: inherit; }
 .lyric-window { position: relative; flex: 1; min-height: 8rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); }
 .lw-track { padding: 3rem 0; }
 .lw-line { position: relative; display: grid; grid-template-columns: 4rem 1fr; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px; border: none; border-radius: 10px; background: transparent; text-align: left; font-size: 18px; font-weight: 500; letter-spacing: 0; line-height: 1.35; color: var(--text-3); transition: color 0.32s var(--ease-standard), background-color 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); }
-/* 0.3.1: a line keeps one size, weight, spacing and padding in every state (it never rewraps); states are paint only. The question line's accent bar grows from its centre. */
-.lw-line::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--accent); transform: scaleY(0); opacity: 0; transition: transform 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); pointer-events: none; }
+/* 0.3.1-beta.2: a line's text is laid out once, at the question line's size, in every state; the other lines are that same layout scaled to 82 %
+   from the left end of the first baseline. A transform never touches layout: no rewrap, the slots keep their place, nothing below moves (guide section 16). */
+.lw-text { position: relative; display: block; transform-origin: 0 1em; transform: scale(0.82); transition: transform 0.32s var(--ease-standard); }
+.lw-line[data-d="0"] .lw-text { transform: none; }
+/* the line being sung: a pale yellow bar on the left that grows from its centre, and a brighter timecode */
+.lw-line::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: color-mix(in oklch, var(--accent) 50%, var(--line-strong)); transform: scaleY(0); opacity: 0; transition: transform 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); pointer-events: none; }
 .lw-line time { font-size: 13px; color: var(--text-4); font-variant-numeric: tabular-nums; opacity: 0.7; transition: color 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); }
-@media (prefers-reduced-motion: reduce) { .lw-line, .lw-line time, .lw-line::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lw-line, .lw-line time, .lw-line::before, .lw-text { transition: none; } }
 .lw-line[data-d="1"] { color: var(--text-2); }
 .lw-line[data-d="3"] { opacity: 0.55; }
 .lw-line[data-d="0"] { color: var(--text); }
-.lw-line[data-d="0"]::before { transform: scaleY(1); opacity: 1; }
-.lw-line[data-d="0"] time { color: var(--accent); opacity: 1; }
-.lw-line[data-playing="true"] { background: var(--surface-2); color: var(--text); opacity: 1; } /* the line being sung; the accent bar (data-d="0") marks the question's */
+.lw-line[data-playing="true"] { color: var(--text); opacity: 1; }
+.lw-line[data-playing="true"]::before { transform: scaleY(1); opacity: 1; }
+.lw-line[data-playing="true"] time { color: color-mix(in oklch, var(--accent) 45%, var(--text-3)); opacity: 1; }
 .lw-line:hover { background: var(--surface-2); }
 .lw-blank, .lw-word { font-weight: 700; border-bottom: 2px solid transparent; margin: 0 0.1ch; } /* the same box blank or answered: only the underline colour changes */
 .lw-blank { border-bottom-color: var(--line-strong); }
@@ -615,6 +619,10 @@ html[data-layout="phone"] body { font-size: 16px; }
 .typing[data-state="correct"] input, .typing[data-state="correct"] textarea { border-color: var(--correct); color: var(--correct); background: color-mix(in oklch, var(--correct) 14%, transparent); }
 .typing[data-state="partial"] input, .typing[data-state="partial"] textarea { border-color: var(--accent); color: var(--text); background: color-mix(in oklch, var(--accent) 14%, transparent); }
 .typing[data-state="wrong"] input, .typing[data-state="wrong"] textarea { border-color: var(--wrong); color: var(--wrong); background: color-mix(in oklch, var(--wrong) 14%, transparent); }
+/* wait for the right answer, typing: a wrong word shakes the field and flashes its border (the text is selected to type over) */
+.typing[data-flash="true"] textarea { animation: opt-shake 0.36s ease-out, typing-miss 0.64s ease-out; }
+@keyframes typing-miss { 0%, 56% { border-color: var(--wrong); background: color-mix(in oklch, var(--wrong) 10%, var(--bg)); } }
+@media (prefers-reduced-motion: reduce) { .typing[data-flash="true"] textarea { animation: none; } }
 .reveal[data-ok="partial"] { color: var(--accent); }
 [data-layout="phone"] .typing { margin: 0; gap: 8px; }
 [data-layout="phone"] .typing input, [data-layout="phone"] .typing textarea { height: 52px; min-height: 52px; line-height: 50px; flex: 1 1 8rem; font-size: 20px; }

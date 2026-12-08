@@ -1,6 +1,7 @@
 // Beta 0.3.1: (1) answer buttons at phone size have no number circle and keep 10-12 letter words on one line, also with a large text size
 // (the word shrinks, down to 72%, never hyphenated); tablets and PC keep the circles. (2) Wait for the right answer: a wrong pick turns red and drops
 // out, the question stays (no reveal, the blank stays open, the song waits), only the right word moves the game on; only the first pick is scored.
+// 0.3.1-beta.2: no message after a wrong pick; typing games wait too, until a retry is at least almost right (judged on the device, never sent).
 // Isolated stack: backend :18201 (own data dir).   CHORUS_URL=http://localhost:18201/ node frontend/e2e/wait-right.cjs
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
@@ -82,6 +83,7 @@ const ZOOM_CSS = (z) => `.opt { font-size: calc(18px * ${z}) !important; }`;
       ok((await pg.$$eval(".opt .opt-text", (es) => es.map((e) => e.textContent))).join() === texts.join(), "the question stays up");
       const anim = await pg.$eval('.opt[data-state="tried"]', (b) => getComputedStyle(b).animationName);
       ok(/opt-shake/.test(anim), `the wrong pick shakes (${anim})`);
+      ok(!(await pg.evaluate(() => /Not this one|Try another/.test(document.body.innerText))) && (await pg.locator(".float-toast").count()) === 0, "no message after the wrong pick");
       const blank = await pg.$$eval('.lw-blank[data-focus="true"]', (es) => es.length);
       ok(blank === 1, "the lyric blank stays open and focused");
       // a second wrong pick (if there is one) is not sent
@@ -98,6 +100,40 @@ const ZOOM_CSS = (z) => `.opt { font-size: calc(18px * ${z}) !important; }`;
       const score = await api("GET", `games/${g.public_id}`);
       ok(score.progress.score === 0 && score.progress.answered === 1, `the server scored one wrong answer (${score.progress.answered} answered, ${score.progress.score} points)`);
     }
+    await ctx.close();
+  }
+
+  // ---- (3) typing games wait too: until a retry is at least almost right
+  for (const [label, opts] of [["phone 390", devices["iPhone 13"]], ["PC 1280", { viewport: { width: 1280, height: 800 } }]]) {
+    console.log(`[wait for the right answer, typing, ${label}]`);
+    const ctx = await browser.newContext(opts);
+    await ctx.addInitScript(() => { try { localStorage.setItem("chorus-wait-right", "1"); } catch {} });
+    const pg = await ctx.newPage();
+    pg.on("pageerror", (e) => console.log("PAGEERROR", e.message));
+    let posts = 0, firstResult = null;
+    pg.on("response", async (r) => { if (/\/api\/games\/[^/]+\/answers/.test(r.url()) && r.request().method() === "POST") { posts++; if (!firstResult) firstResult = await r.json().catch(() => null); } });
+    const g = await api("POST", "games", { song_id: s.id, difficulty: "hard", mode: "typing" });
+    await pg.goto(B + `#/games/${g.public_id}`); await pg.waitForSelector(".typing textarea"); await pg.waitForTimeout(500);
+    const field = pg.locator(".typing textarea");
+    await pg.evaluate(() => { window.__shook = ""; const form = document.querySelector("form.typing"); new MutationObserver(() => { if (form.dataset.flash === "true") window.__shook = getComputedStyle(form.querySelector("textarea")).animationName; }).observe(form, { attributes: true }); });
+    await field.fill("qqqqqq"); await field.press("Enter"); await pg.waitForTimeout(800);
+    ok(firstResult?.match === "none" && posts === 1, `the first answer is sent and judged wrong (${firstResult?.match})`);
+    ok(!(await field.isDisabled()), "the field unlocks again");
+    const sel = await field.evaluate((t) => [t.value, t.selectionStart, t.selectionEnd, "", window.__shook]);
+    ok(sel[0] === "qqqqqq" && sel[1] === 0 && sel[2] === 6, `the typed text is selected to type over (${sel.slice(0, 3).join(",")})`);
+    ok(/opt-shake/.test(sel[4]), `the field shakes and flashes red (${sel[4]})`);
+    ok(!(await pg.evaluate((w) => document.body.innerText.includes("The word was") || document.body.innerText.includes("Not this one"), firstResult?.word)), "no message, the word is not shown");
+    ok((await pg.$$eval('.lw-blank[data-focus="true"]', (es) => es.length)) === 1, "the lyric blank stays open");
+    const word = firstResult?.word ?? "";
+    await field.fill("zz" + word.slice(2, 3)); await field.press("Enter"); await pg.waitForTimeout(500);
+    ok(!(await field.isDisabled()) && posts === 1, "a second wrong word: still waiting, nothing sent");
+    const almost = word.length > 5 ? word.slice(0, -1) : word.slice(0, 1) + word.slice(2); // cut short / one letter missing: partial
+    await field.fill(almost); await field.press("Enter"); await pg.waitForTimeout(600);
+    ok(posts === 1, `an almost right retry ("${almost}" for "${word}") settles it without sending anything`);
+    const lw = await pg.$$eval(".lw-word", (es) => es.map((e) => e.dataset.state));
+    ok(lw[0] === "wrong", "the found word counts as missed (red in the lyrics)");
+    const next = await field.evaluate((t) => [t.value, t.disabled]);
+    ok(next[0] === "" && !next[1], "the next question is up with an empty field");
     await ctx.close();
   }
   await browser.close();

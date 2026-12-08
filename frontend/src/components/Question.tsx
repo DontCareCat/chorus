@@ -40,9 +40,11 @@ interface Props {
   onSubmit?: (text: string) => void;
   /** Wait for the right answer: the options already picked wrong for this question (red, out of play) while it waits for the right one. */
   tried?: readonly number[];
+  /** Wait for the right answer: a wrong answer was just given (true for the 360 ms of the shake); the typing field shakes and selects its text. */
+  missed?: boolean;
 }
 
-export const Question = memo(function Question({ question: q, siblings, results, index, total, onAnswer, answersOnly = false, typing = false, onSubmit, tried }: Props) {
+export const Question = memo(function Question({ question: q, siblings, results, index, total, onAnswer, answersOnly = false, typing = false, onSubmit, tried, missed = false }: Props) {
   const result = results.get(q.id);
   const shown = resultWord(q, result);
   // an answer the server has not judged yet looks like an open blank (no chosen word in the plain colour that would then change)
@@ -88,7 +90,7 @@ export const Question = memo(function Question({ question: q, siblings, results,
         </>
       )}
       {typing ? (
-        <TypedAnswer key={q.id} result={result} state={state} reveal={answersOnly ? reveal : ""} onSubmit={(t) => onSubmit?.(t)} />
+        <TypedAnswer key={q.id} result={result} state={state} reveal={answersOnly ? reveal : ""} missed={missed} onSubmit={(t) => onSubmit?.(t)} />
       ) : (
         <ul className="options" aria-label="Answers">
           {q.options.map((o, i) => {
@@ -112,17 +114,21 @@ export const Question = memo(function Question({ question: q, siblings, results,
   );
 });
 
-/** The typing mode's answer box: one field and a Check button; Enter submits. It takes the focus for each new question. */
-function TypedAnswer({ result, state, reveal, onSubmit }: { result: QuestionResult | undefined; state: string; reveal: string; onSubmit: (text: string) => void }) {
+/**
+ * The typing mode's answer box: one field and a Check button; Enter submits. It takes the focus for each new question. With Wait for the
+ * right answer a wrong word unlocks it again (`result` goes away): it shakes and its text is selected, to be typed over.
+ */
+function TypedAnswer({ result, state, reveal, missed, onSubmit }: { result: QuestionResult | undefined; state: string; reveal: string; missed: boolean; onSubmit: (text: string) => void }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (!result) input.current?.focus({ preventScroll: true }); }, [result]); // (the browser must not scroll the page to the field: the screen is fitted instead)
+  useEffect(() => { if (missed && !result) input.current?.select(); }, [missed, result]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!result && text.trim()) onSubmit(text.trim());
   };
   return (
-    <form className="typing" data-state={state} onSubmit={submit} autoComplete="off">
+    <form className="typing" data-state={state} data-flash={missed && !result} onSubmit={submit} autoComplete="off">
       {/* a one-row textarea, not an input: Android keyboards offer their "Autofill with Google" strip (passwords, cards,
           addresses) above every <input type="text"> and ignore autocomplete="off", but not above a textarea */}
       <textarea

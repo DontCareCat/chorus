@@ -65,11 +65,42 @@ describe("useGame: wait for the right answer", () => {
     expect(off.result.current.answeredSet.has(2)).toBe(true);
   });
 
-  it("typing games ignore the switch", async () => {
-    answerApi.mockResolvedValue({ ...result(false, 0), match: "none" });
+  it("typing: a wrong first answer keeps the question; a retry at least almost right settles it on the device, never sent", async () => {
+    answerApi.mockResolvedValue({ ...result(false, 0), correct_option_id: null, match: "none", word: "Wohnung" });
     const g = renderHook(() => useGame(game([q(1)], "typing"), { waitRight: true }));
-    const onLocal = vi.fn();
-    await act(async () => { g.result.current.answer(1, { text: "x" }, ctx, onLocal); });
+    const onLocal = vi.fn(), onMissed = vi.fn();
+    await act(async () => { g.result.current.answer(1, { text: "Haus" }, ctx, onLocal, onMissed); });
+    expect(onLocal).not.toHaveBeenCalled();
+    expect(onMissed).toHaveBeenCalledTimes(1);
+    expect(g.result.current.answeredSet.has(1)).toBe(false);
+    expect(g.result.current.results.has(1)).toBe(false); // the field unlocks, the word is not shown
+    await act(async () => { g.result.current.answer(1, { text: "Woh" }, ctx, onLocal, onMissed); }); // too little of the word
+    expect(onMissed).toHaveBeenCalledTimes(2);
+    await act(async () => { g.result.current.answer(1, { text: "Wonung" }, ctx, onLocal, onMissed); }); // a typo: almost right is enough
     expect(onLocal).toHaveBeenCalledTimes(1);
+    expect(answerApi).toHaveBeenCalledTimes(1);
+    expect(g.result.current.answeredSet.has(1)).toBe(true);
+    expect(g.result.current.results.get(1)?.correct).toBe(false); // still the first answer's verdict: missed
+    expect(g.result.current.results.get(1)?.typed).toBe("Haus");
+  });
+
+  it("typing: a partial first answer moves on at once (almost right is found)", async () => {
+    answerApi.mockResolvedValue({ ...result(false, 0), correct_option_id: null, points: 5, match: "partial", word: "Wohnung" });
+    const g = renderHook(() => useGame(game([q(1)], "typing"), { waitRight: true }));
+    const onLocal = vi.fn(), onMissed = vi.fn();
+    await act(async () => { g.result.current.answer(1, { text: "Wonung" }, ctx, onLocal, onMissed); });
+    expect(onLocal).toHaveBeenCalledTimes(1);
+    expect(onMissed).not.toHaveBeenCalled();
+    expect(g.result.current.answeredSet.has(1)).toBe(true);
+    expect(g.result.current.results.get(1)?.match).toBe("partial");
+  });
+
+  it("typing with the switch off: the old flow", async () => {
+    answerApi.mockResolvedValue({ ...result(false, 0), match: "none", word: "x" });
+    const g = renderHook(() => useGame(game([q(1)], "typing"), { waitRight: false }));
+    const onLocal = vi.fn();
+    await act(async () => { g.result.current.answer(1, { text: "y" }, ctx, onLocal); });
+    expect(onLocal).toHaveBeenCalledTimes(1);
+    expect(g.result.current.answeredSet.has(1)).toBe(true);
   });
 });
