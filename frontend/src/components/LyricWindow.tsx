@@ -6,7 +6,7 @@ import { followInSync } from "../lib/smooth-scroll";
 import { preloadLyricFonts } from "../lib/fonts";
 import { Slot } from "./Slot";
 
-/** How long a line takes to change size (styles.css, .lw-line transition): the window follows it for this long. */
+/** How long a line takes to change its look (styles.css, .lw-line transition; since 0.3.1 never its size): the window pans on the same clock. */
 export const LINE_SIZE_MS = 320;
 
 interface Props {
@@ -17,8 +17,10 @@ interface Props {
   onFocus: (questionId: number) => void;
   /** Index of the line the song is singing (highlighted); -1 without synced lyrics. */
   playing: number;
-  /** Index of the line of the question being answered (shown bigger); -1 when none is open, then the followed line is the big one. */
+  /** Index of the line of the question being answered (the accent bar); -1 when none is open, then the followed line has it. */
   asked: number;
+  /** Wait for the right answer: the focused blank flashes red for a wrong pick. */
+  flash?: boolean;
   /** Changes when the window should take the reader back to its line at once (an answer was given). */
   pulse: number;
   /** A word of the lyrics was tapped (the word card opens). Without it the words are plain text. */
@@ -54,7 +56,7 @@ export function Mark({ state }: { state: string }) {
 }
 
 /** One line of the window. Memoised: after an answer only the changed lines (and the ones whose distance from the current line changed) are redrawn. */
-const LyricLine = memo(function LyricLine({ line: l, d, synced, playing, follow, onFocus, onWord }: { line: WindowLine; d: number; synced: boolean; playing: boolean; follow: boolean; onFocus: (questionId: number) => void; onWord?: (hit: WordHit) => void }) {
+const LyricLine = memo(function LyricLine({ line: l, d, synced, playing, follow, flash, onFocus, onWord }: { line: WindowLine; d: number; synced: boolean; playing: boolean; follow: boolean; flash: boolean; onFocus: (questionId: number) => void; onWord?: (hit: WordHit) => void }) {
   /** The words of a piece of the line; a tap opens the word card and is not the line's own click (which would only move the question).
    *  A word in letters Inconsolata does not have (Cyrillic, Greek...) is drawn in a fallback font whose widths change with the weight: it
    *  keeps the width of its bold form (an invisible copy), so the line does not reflow while the weight animates (guide section 16). */
@@ -78,7 +80,7 @@ const LyricLine = memo(function LyricLine({ line: l, d, synced, playing, follow,
           p.kind === "text" ? (
             <span key={k}>{words(p.text)}</span>
           ) : p.kind === "blank" ? (
-            <Slot key={k} className="lw-blank" sizes={p.sizes} data-focus={p.focused} aria-label="blank" />
+            <Slot key={k} className="lw-blank" sizes={p.sizes} data-focus={p.focused} data-flash={flash && p.focused} aria-label="blank" />
           ) : (
             <Slot key={k} className="lw-word" sizes={p.sizes} data-state={p.state} data-focus={p.focused}>
               {words(p.word)}
@@ -108,14 +110,14 @@ const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home
 
 /**
  * The lyrics as a scrollable list. Two lines stand out: the one the song is singing is highlighted, the one with the question being answered
- * is bigger (the others get smaller and fainter the further they are from it). The line to follow (the song's own, or the next question's
+ * has the accent bar (the others get fainter the further they are from it). No line ever changes size (guide section 16, beta 0.3.1). The line to follow (the song's own, or the next question's
  * when the player answers ahead of the song) is kept in the middle. Answered blanks
  * show the RIGHT word in the line itself, green if the player had it, red if not.
  *
  * The reader can scroll anywhere. Then the window stops following and a chip offers the way back; it follows again by itself at the next
  * line change once the reader has been idle for BROWSE_IDLE_MS, and at once when `pulse` changes (an answer was given).
  */
-export const LyricWindow = memo(function LyricWindow({ lines, current, synced, onFocus, pulse, playing, asked, onWord }: Props) {
+export const LyricWindow = memo(function LyricWindow({ lines, current, synced, onFocus, pulse, playing, asked, flash = false, onWord }: Props) {
   const big = asked >= 0 ? asked : current; // the size follows the question being answered, the highlight the song
   const viewport = useRef<HTMLDivElement>(null);
   const browsing = useRef(false);
@@ -141,7 +143,7 @@ export const LyricWindow = memo(function LyricWindow({ lines, current, synced, o
     if (!vp || !el) return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     stopScroll.current();
-    // The lines grow and shrink over LINE_SIZE_MS (the focus animation); the pan runs on the same clock and curve, so the focus move and the size change are one motion
+    // The lines change their look over LINE_SIZE_MS (the focus animation); the pan runs on the same clock and curve, so they read as one motion
     stopScroll.current = followInSync(vp, () => centerOffset(vp.clientHeight, el.offsetTop, el.offsetHeight) * -1, LINE_SIZE_MS, !smooth || !!reduced);
   }, []);
 
@@ -189,7 +191,7 @@ export const LyricWindow = memo(function LyricWindow({ lines, current, synced, o
       >
         <div className="lw-track">
           {lines.map((l, i) => (
-            <LyricLine key={l.lineId} line={l} d={Math.min(3, Math.abs(i - big))} synced={synced} playing={i === playing} follow={i === current} onFocus={onFocus} onWord={onWord} />
+            <LyricLine key={l.lineId} line={l} d={Math.min(3, Math.abs(i - big))} synced={synced} playing={i === playing} follow={i === current} flash={flash && i === big} onFocus={onFocus} onWord={onWord} />
           ))}
         </div>
       </div>

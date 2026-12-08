@@ -29,8 +29,10 @@ export interface Gain {
 
 export interface UseGame {
   quiz: QuizQuestion[];
-  /** Persisted + optimistic answers, by question id. */
+  /** Persisted + optimistic answers, by question id (wait for the right answer: without the missed questions still waiting for their word). */
   results: ReadonlyMap<number, QuestionResult>;
+  /** Wait for the right answer: the options picked wrong so far, by question (only this visit's answers). */
+  tries: ReadonlyMap<number, readonly number[]>;
   answeredSet: ReadonlySet<number>;
   syncQs: SyncQuestion[];
   synced: boolean;
@@ -41,11 +43,20 @@ export interface UseGame {
   total: number;
   finished: boolean;
   error: string | null;
-  /** Records the answer immediately (never waits for the network) and then confirms with the server. */
-  answer: (questionId: number, answer: Answer, ctx: { position: number | null; waited: number }, onLocal: () => void) => void;
+  /**
+   * Records the answer immediately (never waits for the network) and then confirms with the server. `onLocal` = the question is settled and
+   * the game moves on (at once; with Wait for the right answer only once the right word is picked). `onMissed` = a wrong pick while waiting.
+   */
+  answer: (questionId: number, answer: Answer, ctx: { position: number | null; waited: number }, onLocal: () => void, onMissed?: () => void) => void;
 }
 
-export function useGame(game: GameDto): UseGame {
+/**
+ * Wait for the right answer (guide section 27): only the first pick is sent and scored. After a wrong one the question stays open for the
+ * player (playback, focus, the lyric blank) until the right word is picked; later picks score nothing and cost nothing. Answers from before
+ * this visit are settled. Multiple-choice games only.
+ */
+export function useGame(game: GameDto, opts: { waitRight?: boolean } = {}): UseGame {
+  const waitRight = !!opts.waitRight && game.mode !== "typing";
   const quiz = useMemo(() => buildQuiz(game), [game]);
   const [optimistic, setOptimistic] = useState<Map<number, QuestionResult>>(new Map());
   const [confirmed, setConfirmed] = useState<Map<number, AnswerResultDto>>(new Map());
@@ -54,6 +65,8 @@ export function useGame(game: GameDto): UseGame {
     points: game.progress.score, streak: game.progress.streak, multiplier: game.progress.multiplier, best: game.progress.best_multiplier,
   });
   const [gain, setGain] = useState<Gain | null>(null);
+  const [found, setFound] = useState<ReadonlySet<number>>(new Set());
+  const [tries, setTries] = useState<ReadonlyMap<number, readonly number[]>>(new Map());
   const sent = useRef(0);
   const applied = useRef(0);
 
@@ -79,18 +92,47 @@ export function useGame(game: GameDto): UseGame {
     return m;
   }, [quiz, optimistic, confirmed]);
 
-  const answeredSet = useMemo(() => new Set([...answeredIds(quiz), ...optimistic.keys()]), [quiz, optimistic]);
+  // wait mode: this visit's answers count only once the server called them right, or the right word was picked after a miss
+  const unsettled = useMemo(() => {
+    const ids = new Set<number>();
+    if (!waitRight) return ids;
+    for (const id of optimistic.keys()) if (!found.has(id) && confirmed.get(id)?.correct !== true) ids.add(id);
+    return ids;
+  }, [waitRight, optimistic, confirmed, found]);
+  const missed = useMemo(() => new Set([...unsettled].filter((id) => confirmed.get(id)?.correct === false)), [unsettled, confirmed]);
+  const shown = useMemo(() => {
+    if (missed.size === 0) return results;
+    const m = new Map(results);
+    for (const id of missed) m.delete(id);
+    return m;
+  }, [results, missed]);
+  const answeredSet = useMemo(() => new Set([...answeredIds(quiz), ...optimistic.keys()].filter((id) => !unsettled.has(id))), [quiz, optimistic, unsettled]);
   const syncQs = useMemo(() => (game.synced ? syncQuestions(quiz) : []), [game.synced, quiz]);
 
   const answer = useCallback(
-    (questionId: number, given: Answer, ctx: { position: number | null; waited: number }, onLocal: () => void) => {
+    (questionId: number, given: Answer, ctx: { position: number | null; waited: number }, onLocal: () => void, onMissed?: () => void) => {
       if (answeredSet.has(questionId)) return;
+      if (waitRight && optimistic.has(questionId)) {
+        // a pick after a wrong one (never sent: it scores nothing); ignored while the first pick is still being judged
+        const r = confirmed.get(questionId);
+        if (!r || r.correct !== false || !("optionId" in given) || tries.get(questionId)?.includes(given.optionId)) return;
+        if (given.optionId === r.correct_option_id) {
+          setFound((f) => new Set(f).add(questionId));
+          onLocal();
+        } else {
+          setTries((m) => new Map(m).set(questionId, [...(m.get(questionId) ?? []), given.optionId]));
+          onMissed?.();
+        }
+        return;
+      }
       setOptimistic((m) => new Map(m).set(questionId, "optionId" in given ? { selectedOptionId: given.optionId } : { selectedOptionId: 0, typed: given.text }));
-      onLocal(); // tells the playback controller right away: the fade-in must not wait for the server
+      if (waitRight && "optionId" in given) setTries((m) => new Map(m).set(questionId, [given.optionId]));
+      else onLocal(); // tells the playback controller right away: the fade-in must not wait for the server
       const seq = ++sent.current;
       api.answer(game.public_id, questionId, given, ctx.position, ctx.waited).then(
         (r) => {
           setConfirmed((m) => new Map(m).set(questionId, r));
+          if (waitRight && "optionId" in given) { if (r.correct) onLocal(); else if (!r.already_answered) onMissed?.(); }
           if (r.already_answered) return;
           setGain({ id: seq, points: r.points, ahead: r.ahead, multiplier: r.multiplier, correct: r.points > 0 });
           if (seq > applied.current) {
@@ -101,12 +143,12 @@ export function useGame(game: GameDto): UseGame {
         (e: Error) => setError(e.message),
       );
     },
-    [answeredSet, game.public_id],
+    [answeredSet, game.public_id, waitRight, optimistic, confirmed, tries],
   );
 
   const correct = [...results.values()].filter((r) => r.correct).length;
   return {
-    quiz, results, answeredSet, syncQs, synced: game.synced, standing, gain, correct, total: quiz.length,
+    quiz, results: shown, tries, answeredSet, syncQs, synced: game.synced, standing, gain, correct, total: quiz.length,
     finished: quiz.length > 0 && answeredSet.size >= quiz.length, error, answer,
   };
 }

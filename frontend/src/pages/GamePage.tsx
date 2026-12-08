@@ -25,6 +25,7 @@ import type { StripHandle } from "../components/ProgressStrip";
 import { useAsync } from "../hooks/useAsync";
 import { useGame } from "../hooks/useGame";
 import { useLyricFocus } from "../hooks/useLyricFocus";
+import { useWaitRight } from "../hooks/useWaitRight";
 import { useGameArrangement, useLayout } from "../hooks/useLayout";
 import { useVolume } from "../hooks/useVolume";
 import { usePlaybackSync } from "../hooks/usePlaybackSync";
@@ -62,7 +63,8 @@ export function GamePage({ publicId }: { publicId: string }) {
 }
 
 function GameScreen({ game }: { game: GameDto }) {
-  const g = useGame(game);
+  const waitRight = useWaitRight().on && game.mode !== "typing";
+  const g = useGame(game, { waitRight });
   const layout = useLayout();
   const { focus: lyricFocus } = useLyricFocus();
   const arrangement = useGameArrangement(true);
@@ -88,6 +90,8 @@ function GameScreen({ game }: { game: GameDto }) {
   const [manualFocus, setManualFocus] = useState<number | null>(null);
   const [, setFrame] = useState(0);
   const [lastAnswered, setLastAnswered] = useState<number | null>(null);
+  const [flash, setFlash] = useState<number | null>(null); // the question whose blank flashes red for a wrong pick (wait for the right answer)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Seconds the game has waited for an answer since the last one (the multiplier loses a level per 5 s of it).
   const waited = useRef(0);
   const clock = useRef(performance.now());
@@ -104,9 +108,9 @@ function GameScreen({ game }: { game: GameDto }) {
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [hintToast, setHintToast] = useToast(3500);
   /** A short remark to the player: a floating toast on a phone, the answer line / keyboard line elsewhere. */
-  const showHint = useCallback((text: string) => {
+  const showHint = useCallback((text: string, kind: "ok" | "miss" = "ok") => {
     setHint(text);
-    setHintToast({ kind: "ok", text });
+    setHintToast({ kind, text });
     clearTimeout(hintTimer.current);
     hintTimer.current = setTimeout(() => setHint(null), 3500);
   }, [setHintToast]);
@@ -138,7 +142,7 @@ function GameScreen({ game }: { game: GameDto }) {
     }, 100);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => () => { clearTimeout(lastTimer.current); clearTimeout(hintTimer.current); }, []);
+  useEffect(() => () => { clearTimeout(lastTimer.current); clearTimeout(hintTimer.current); clearTimeout(flashTimer.current); }, []);
   useEffect(
     () => () => {
       if (!handedOff.current) engine?.dispose();
@@ -238,21 +242,34 @@ function GameScreen({ game }: { game: GameDto }) {
 
   const answer = useCallback(
     (q: (typeof g.quiz)[number], given: Answer) => {
-      // The server scores the answer: "ahead" from where the audio is, the multiplier from how long the game waited.
-      g.answer(q.id, given, { position: playback.controller?.positionForAnswer() ?? engine?.getCurrentTime() ?? null, waited: waited.current }, () => playback.markAnswered(q.id));
-      waited.current = 0;
       // The next open question (after this one, else the first open one) appears at once; the result of this
       // answer shows in a line of its own and in the lyric sheet. With nothing left, this question stays up.
-      const after = g.quiz.slice(g.quiz.indexOf(q) + 1).find((x) => !g.answeredSet.has(x.id) && x.id !== q.id);
-      const next = after ?? g.quiz.find((x) => !g.answeredSet.has(x.id) && x.id !== q.id) ?? null;
-      setManualFocus(next ? next.id : q.id);
-      setAhead(windowLines.findIndex((l) => l.lineId === q.lineId) > currentLine); // answered a line the song has not reached: the lyrics move on to the next question
-      setPulse((n) => n + 1);
-      setLastAnswered(q.id);
-      clearTimeout(lastTimer.current);
-      lastTimer.current = setTimeout(() => setLastAnswered(null), LAST_ANSWER_MS);
+      const advance = () => {
+        const after = g.quiz.slice(g.quiz.indexOf(q) + 1).find((x) => !g.answeredSet.has(x.id) && x.id !== q.id);
+        const next = after ?? g.quiz.find((x) => !g.answeredSet.has(x.id) && x.id !== q.id) ?? null;
+        setManualFocus(next ? next.id : q.id);
+        setAhead(windowLines.findIndex((l) => l.lineId === q.lineId) > currentLine); // answered a line the song has not reached: the lyrics move on to the next question
+        setPulse((n) => n + 1);
+        setLastAnswered(q.id);
+        clearTimeout(lastTimer.current);
+        lastTimer.current = setTimeout(() => setLastAnswered(null), LAST_ANSWER_MS);
+      };
+      // Wait for the right answer: a wrong pick keeps the question (its option turns red and drops out, the blank flashes); the game moves on at the right word
+      const missed = () => {
+        setFlash(q.id);
+        clearTimeout(flashTimer.current);
+        flashTimer.current = setTimeout(() => setFlash(null), 360);
+        showHint(en.game.tryAgain, "miss");
+      };
+      // The server scores the answer: "ahead" from where the audio is, the multiplier from how long the game waited.
+      g.answer(q.id, given, { position: playback.controller?.positionForAnswer() ?? engine?.getCurrentTime() ?? null, waited: waited.current }, () => {
+        playback.markAnswered(q.id);
+        if (waitRight) advance();
+      }, missed);
+      waited.current = 0;
+      if (!waitRight) advance();
     },
-    [g, playback, engine, windowLines, currentLine],
+    [g, playback, engine, windowLines, currentLine, waitRight, showHint],
   );
 
   // Keyboard: 1–4 answer, Space plays/pauses, arrows seek, ↑/↓ volume, M mutes.
@@ -412,6 +429,7 @@ function GameScreen({ game }: { game: GameDto }) {
       answersOnly={phone}
       typing={game.mode === "typing"}
       onSubmit={onSubmit}
+      tried={g.tries.get(focusedQ.id)}
     />
   ) : (
     <p className="notice">{en.game.notFound}</p>
@@ -457,7 +475,7 @@ function GameScreen({ game }: { game: GameDto }) {
   );
   const lyricWindow = (
     <div className="game-side">
-      <LyricWindow lines={windowLines} current={centerOn} playing={g.synced ? currentLine : -1} asked={asked} synced={g.synced} onFocus={focusFromSheet} pulse={pulse} onWord={openWord} />
+      <LyricWindow lines={windowLines} current={centerOn} playing={g.synced ? currentLine : -1} asked={asked} flash={flash !== null && flash === focusedQ?.id} synced={g.synced} onFocus={focusFromSheet} pulse={pulse} onWord={openWord} />
     </div>
   );
 

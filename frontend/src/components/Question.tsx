@@ -3,6 +3,7 @@ import { noAutofill } from "../lib/noAutofill";
 import type { FormEvent } from "react";
 import { buildPrompt } from "../game/prompt";
 import { useFitText } from "../hooks/useFitText";
+import { useFitLine } from "../hooks/useFitLine";
 import { resultWord, rightWord } from "../game/results";
 import { slotTexts } from "../game/slot";
 import { Slot } from "./Slot";
@@ -12,11 +13,17 @@ import type { QuizQuestion } from "../types/question";
 
 const KEYS = ["1", "2", "3", "4"];
 
-/** Long words shrink the answer text so they fit the button: "xl" past 16 letters, "true" past 11. */
-const longest = (text: string): string | undefined => {
-  const n = Math.max(0, ...text.split(/\s+/).map((w) => w.length));
-  return n > 16 ? "xl" : n > 11 ? "true" : undefined;
-};
+/** One answer button. Its word stays on one line and shrinks to fit (guide section 6); "tried" = a wrong pick while the game waits for the right answer. */
+const Option = memo(function Option({ text, keyLabel, state, disabled, onPick }: { text: string; keyLabel: string; state: string | undefined; disabled: boolean; onPick: () => void }) {
+  const fit = useFitLine<HTMLSpanElement>(text);
+  return (
+    <button type="button" className="opt" data-state={state} disabled={disabled} onClick={onPick}>
+      <span className="opt-key" aria-hidden="true">{keyLabel}</span>
+      <span className="opt-text" ref={fit}>{text}</span>
+      {state === "tried" && <span className="sr-only"> ({en.game.triedLabel})</span>}
+    </button>
+  );
+});
 
 interface Props {
   question: QuizQuestion;
@@ -31,9 +38,11 @@ interface Props {
   /** Typing mode: a text field instead of four options. */
   typing?: boolean;
   onSubmit?: (text: string) => void;
+  /** Wait for the right answer: the options already picked wrong for this question (red, out of play) while it waits for the right one. */
+  tried?: readonly number[];
 }
 
-export const Question = memo(function Question({ question: q, siblings, results, index, total, onAnswer, answersOnly = false, typing = false, onSubmit }: Props) {
+export const Question = memo(function Question({ question: q, siblings, results, index, total, onAnswer, answersOnly = false, typing = false, onSubmit, tried }: Props) {
   const result = results.get(q.id);
   const shown = resultWord(q, result);
   // an answer the server has not judged yet looks like an open blank (no chosen word in the plain colour that would then change)
@@ -87,15 +96,12 @@ export const Question = memo(function Question({ question: q, siblings, results,
             if (result) {
               if (result.correct === undefined) s = o.id === result.selectedOptionId ? undefined : "dim";
               else if (o.id === result.correctOptionId) s = "correct";
-              else if (o.id === result.selectedOptionId) s = "wrong";
+              else if (o.id === result.selectedOptionId || tried?.includes(o.id)) s = "wrong";
               else s = "dim";
-            }
+            } else if (tried?.includes(o.id)) s = "tried";
             return (
               <li key={o.id}>
-                <button type="button" className="opt" data-state={s} data-long={longest(o.text)} disabled={!!result} onClick={() => onAnswer(o.id)}>
-                  <span className="opt-key" aria-hidden="true">{KEYS[i]}</span>
-                  <span>{o.text}</span>
-                </button>
+                <Option text={o.text} keyLabel={KEYS[i]!} state={s} disabled={!!result || s === "tried"} onPick={() => onAnswer(o.id)} />
               </li>
             );
           })}

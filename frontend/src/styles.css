@@ -167,7 +167,7 @@ nav.thumbs { --thumb-bg: var(--fill); }
 .float-toast[data-pill] { padding: 10px 16px; border-radius: var(--r-pill); }
 .toast-icon { flex: none; display: inline-grid; font-size: 20px; }
 .float-toast[data-kind="ok"] .toast-icon { color: var(--correct); }
-.float-toast[data-kind="error"] .toast-icon { color: var(--wrong); }
+.float-toast[data-kind="error"] .toast-icon, .float-toast[data-kind="miss"] .toast-icon { color: var(--wrong); }
 .float-toast[data-kind="progress"] .toast-icon { color: var(--accent); }
 .toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .toast-x { flex: none; width: 32px; height: 32px; margin: -6px -6px -6px 0; display: grid; place-items: center; border: none; border-radius: 50%; background: transparent; color: var(--text-2); font-size: 20px; }
@@ -375,13 +375,20 @@ button.tag { cursor: pointer; font-family: inherit; }
 .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
 .opt { width: 100%; height: 72px; display: flex; align-items: center; gap: 14px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); font-size: 21px; font-weight: 700; letter-spacing: -0.02em; text-align: left; transition: background 0.12s ease-out; }
 .opt:hover:not(:disabled) { background: var(--surface-2); }
-.opt > span:last-child { flex: 1 1 auto; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.opt[data-long="true"] > span:last-child { font-size: 0.8em; }
-.opt[data-long="xl"] > span:last-child { font-size: 0.68em; }
+/* 0.3.1: the word is one line and shrinks to fit (useFitLine, down to 72%); only below that does it wrap, at spaces or between letters, never with a hyphen */
+.opt-text { flex: 1 1 auto; min-width: 0; line-height: 1.15; white-space: nowrap; overflow: hidden; hyphens: none; }
+.opt-text[data-wrap="true"] { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .opt-key { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; line-height: 1; padding: 2px 0 0; box-sizing: border-box; font-size: 14px; font-weight: 600; color: var(--text-2); }
 .opt[data-state="correct"] { background: color-mix(in oklch, var(--correct) 18%, transparent); border-color: var(--correct); color: var(--correct); animation: settle 0.2s ease-out; }
 .opt[data-state="wrong"] { background: color-mix(in oklch, var(--wrong) 18%, transparent); border-color: var(--wrong); color: var(--wrong); animation: settle 0.16s ease-out; }
 .opt[data-state="dim"] { color: var(--text-3); }
+/* wait for the right answer: a wrong pick shakes in the full wrong colour, then settles red and low-contrast, out of play */
+.opt[data-state="tried"] { background: color-mix(in oklch, var(--wrong) 7%, transparent); border-color: color-mix(in oklch, var(--wrong) 35%, var(--line)); color: color-mix(in oklch, var(--wrong) 55%, var(--text-4)); animation: opt-shake 0.36s ease-out, opt-tried 0.64s ease-out; }
+.opt[data-state="tried"] .opt-text { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.opt[data-state="tried"] .opt-key { border-color: currentColor; color: inherit; }
+@keyframes opt-shake { 0% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } 100% { transform: translateX(0); } }
+@keyframes opt-tried { 0%, 56% { background: color-mix(in oklch, var(--wrong) 18%, transparent); border-color: var(--wrong); color: var(--wrong); } }
+@media (prefers-reduced-motion: reduce) { .opt[data-state="tried"] { animation: none; } }
 .opt:disabled { cursor: default; }
 @keyframes settle { from { transform: scale(0.98); } to { transform: scale(1); } }
 .finish { margin-top: 20px; }
@@ -390,17 +397,22 @@ button.tag { cursor: pointer; font-family: inherit; }
 .lw-title { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin: 12px 0 8px; }
 .lyric-window { position: relative; flex: 1; min-height: 8rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); }
 .lw-track { padding: 3rem 0; }
-.lw-line { display: grid; grid-template-columns: 4rem 1fr; align-items: baseline; gap: 8px; width: 100%; padding: 5px 8px; border: none; border-radius: 10px; background: transparent; text-align: left; font-size: 15px; line-height: 1.35; color: var(--text-3); transition: color 0.32s, font-size 0.32s var(--ease-standard), font-weight 0.32s var(--ease-standard), letter-spacing 0.32s var(--ease-standard), padding 0.32s var(--ease-standard); }
-.lw-line time { font-size: 13px; color: var(--text-4); font-variant-numeric: tabular-nums; opacity: 0.7; transition: font-size 0.32s var(--ease-standard); }
-@media (prefers-reduced-motion: reduce) { .lw-line, .lw-line time { transition: none; } }
-.lw-line[data-d="1"] { font-size: 16px; color: var(--text-2); }
-.lw-line[data-d="0"] { font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; padding-top: 8px; padding-bottom: 8px; }
-.lw-line[data-d="0"] time { font-size: 14px; }
-.lw-line[data-playing="true"] { background: var(--surface-2); color: var(--text); } /* the line being sung; the big one (data-d="0") is the question's */
+.lw-line { position: relative; display: grid; grid-template-columns: 4rem 1fr; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px; border: none; border-radius: 10px; background: transparent; text-align: left; font-size: 18px; font-weight: 500; letter-spacing: 0; line-height: 1.35; color: var(--text-3); transition: color 0.32s var(--ease-standard), background-color 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); }
+/* 0.3.1: a line keeps one size, weight, spacing and padding in every state (it never rewraps); states are paint only. The question line's accent bar grows from its centre. */
+.lw-line::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--accent); transform: scaleY(0); opacity: 0; transition: transform 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); pointer-events: none; }
+.lw-line time { font-size: 13px; color: var(--text-4); font-variant-numeric: tabular-nums; opacity: 0.7; transition: color 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); }
+@media (prefers-reduced-motion: reduce) { .lw-line, .lw-line time, .lw-line::before { transition: none; } }
+.lw-line[data-d="1"] { color: var(--text-2); }
+.lw-line[data-d="3"] { opacity: 0.55; }
+.lw-line[data-d="0"] { color: var(--text); }
+.lw-line[data-d="0"]::before { transform: scaleY(1); opacity: 1; }
+.lw-line[data-d="0"] time { color: var(--accent); opacity: 1; }
+.lw-line[data-playing="true"] { background: var(--surface-2); color: var(--text); opacity: 1; } /* the line being sung; the accent bar (data-d="0") marks the question's */
 .lw-line:hover { background: var(--surface-2); }
 .lw-blank, .lw-word { font-weight: 700; border-bottom: 2px solid transparent; margin: 0 0.1ch; } /* the same box blank or answered: only the underline colour changes */
 .lw-blank { border-bottom-color: var(--line-strong); }
 .lw-blank[data-focus="true"] { border-bottom-color: var(--accent); }
+.lw-blank[data-focus="true"][data-flash="true"] { border-bottom-color: var(--wrong); } /* wait for the right answer: a wrong pick */
 .lw-word[data-state="correct"] { color: var(--correct); }
 .lw-word[data-state="wrong"] { color: var(--wrong); }
 .lw-word[data-state="partial"] { color: var(--accent); }
@@ -572,13 +584,13 @@ html[data-layout="phone"] body { font-size: 16px; }
 [data-layout="phone"] .game .lw-title { display: none; }
 [data-layout="phone"] .game .lyric-window { scrollbar-width: none; }
 [data-layout="phone"] .game .lyric-window { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent); }
-[data-layout="phone"] .lw-line { grid-template-columns: 34px 1fr; gap: 6px; padding: 5px 6px; font-size: 14px; }
+[data-layout="phone"] .lw-line { grid-template-columns: 34px 1fr; gap: 6px; padding: 6px 6px; font-size: 17px; }
 [data-layout="phone"] .lw-line time { font-size: 11px; }
-[data-layout="phone"] .lw-line[data-d="1"] { font-size: 15px; }
-[data-layout="phone"] .lw-line[data-d="0"] { font-size: 20px; padding-top: 8px; padding-bottom: 8px; }
 [data-layout="phone"] .options { gap: 8px; margin-top: 0; }
 [data-layout="phone"] .opt { height: 56px; padding: 0 12px; gap: 10px; font-size: 18px; }
 [data-layout="phone"] .opt-key { width: 22px; height: 22px; font-size: 12px; padding: 0; }
+/* phone size: no number circle (keys 1-4 still work), the word centred */
+@media (max-width: 599px) { [data-layout="phone"] .opt { justify-content: center; text-align: center; } [data-layout="phone"] .opt-key { display: none; } }
 [data-layout="phone"] .game .finish { margin: 0 0 8px; padding: 8px 12px; }
 [data-layout="phone"] .icon-btn { width: 44px; height: 44px; }
 
@@ -587,9 +599,7 @@ html[data-layout="phone"] body { font-size: 16px; }
   [data-layout="phone"] .game .wrap { padding-left: 24px; padding-right: 24px; }
   [data-layout="phone"] .game-title h1 { font-size: 24px; }
   [data-layout="phone"] .game .score-points { font-size: 28px; }
-  [data-layout="phone"] .lw-line[data-d="0"] { font-size: 28px; }
-  [data-layout="phone"] .lw-line[data-d="1"] { font-size: 19px; }
-  [data-layout="phone"] .lw-line { font-size: 17px; }
+  [data-layout="phone"] .lw-line { font-size: 20px; }
   [data-layout="phone"] .opt { height: 72px; font-size: 22px; }
 }
 

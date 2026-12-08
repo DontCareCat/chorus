@@ -1,5 +1,5 @@
 // Two lyric-line glitches: (1) an answered word must show its final word and colour on the first frame it appears (never the chosen word in the plain colour first);
-// (2) the width of the words must not jump while a line's weight and size animate on focus / unfocus, in Latin and in Cyrillic (a fallback font whose widths change with the weight).
+// (2) beta 0.3.1: a line keeps its box (size, weight, spacing, slots) when it becomes the question's line and when it stops being it, in Latin and in Cyrillic.
 // Isolated stack: backend :18201 (own data dir) and fake-lrclib.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/line-stable.cjs
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
@@ -65,30 +65,30 @@ const SETS = {
       ok(flash === 0, "every answered word is in its result colour on its very first frame (not the plain colour)");
       ok(changed === 0, "its text and colour never change after that first frame (no chosen word replaced by the right one)");
 
-      // ---- (2) width jumps while a line changes focus
+      // ---- (2) beta 0.3.1: a line never changes its layout when the question moves to it or away from it (paint only)
       const lines = await pg.$$(".lw-line[data-qid]");
       ok(lines.length > 6, `${lines.length} lines with blanks`);
-      const widths = await pg.evaluate(async () => {
-        const out = [];
+      const res = await pg.evaluate(async () => {
         const buttons = [...document.querySelectorAll(".lw-line[data-qid]")];
-        const sample = () => {
-          const rows = [];
-          for (const l of document.querySelectorAll(".lw-line")) {
-            const fs = parseFloat(getComputedStyle(l).fontSize);
-            const ws = [...l.querySelectorAll(".lw-tap")].filter((e) => !e.closest(".slot")).map((e) => Math.round((e.closest(".wlock") ?? e).getBoundingClientRect().width / fs * 1000) / 1000);
-            rows.push({ fs, ws, w: getComputedStyle(l).fontWeight });
-          }
-          return rows;
-        };
+        const all = () => [...document.querySelectorAll(".lw-line")];
+        // every line's height and width, and every slot's offset inside its line (the window itself scrolls to follow)
+        const sample = () => all().map((l) => { const r = l.getBoundingClientRect(); return { h: Math.round(r.height * 10) / 10, w: Math.round(r.width * 10) / 10, fs: getComputedStyle(l).fontSize, fw: getComputedStyle(l).fontWeight, ls: getComputedStyle(l).letterSpacing, slots: [...l.querySelectorAll(".slot")].map((e) => { const b = e.getBoundingClientRect(); return [Math.round((b.left - r.left) * 10) / 10, Math.round((b.top - r.top) * 10) / 10, Math.round(b.width * 10) / 10]; }) }; });
         const frames = [sample()];
-        const run = (ms) => new Promise((res) => { const t0 = performance.now(); const f = () => { frames.push(sample()); performance.now() - t0 < ms ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
-        for (const b of [buttons[buttons.length - 1], buttons[2], buttons[buttons.length - 3]]) { b.click(); await run(900); }
-        return frames;
+        const run = (ms) => new Promise((done) => { const t0 = performance.now(); const f = () => { frames.push(sample()); performance.now() - t0 < ms ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); });
+        let bars = 0;
+        for (const b of [buttons[buttons.length - 1], buttons[2], buttons[buttons.length - 3]]) { b.click(); await run(700); if (b.dataset.d === "0" && getComputedStyle(b, "::before").opacity === "1") bars++; }
+        return { frames, bars };
       });
-      let maxJump = 0, weights = new Set();
-      for (let i = 1; i < widths.length; i++) widths[i].forEach((row, li) => { weights.add(row.w); const prev = widths[i - 1][li]; if (prev && prev.ws.length === row.ws.length) row.ws.forEach((x, k) => { maxJump = Math.max(maxJump, Math.abs(x - prev.ws[k])); }); });
-      ok(weights.size > 2, `the weight passes through ${[...weights].sort().join(", ")} (animated)`);
-      ok(maxJump <= 0.06, `no word changes width (in em) by more than 0.06 between two frames: largest jump ${maxJump.toFixed(3)} over ${widths.length} frames`);
+      let moved = 0;
+      const styles = new Set();
+      for (let i = 1; i < res.frames.length; i++) res.frames[i].forEach((row, li) => {
+        styles.add(row.fs + "/" + row.fw + "/" + row.ls);
+        const a = res.frames[0][li];
+        if (!a || Math.abs(a.h - row.h) > 0.5 || Math.abs(a.w - row.w) > 0.5 || JSON.stringify(a.slots) !== JSON.stringify(row.slots)) moved++;
+      });
+      ok(styles.size === 1, `every line keeps one size / weight / letter-spacing in every state: ${[...styles].join(", ")}`);
+      ok(moved === 0, `no line changes its height or width and no slot moves inside its line over ${res.frames.length} frames (${moved} changes)`);
+      ok(res.bars === 3, "the question's line shows the accent bar each time");
       await ctx.close();
     }
   }

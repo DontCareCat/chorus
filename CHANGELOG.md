@@ -1,5 +1,12 @@
 # Changelog
 
+## Beta 0.3.1: answers that fit, wait for the right answer, a steady question line, a yellow playhead
+- Answer buttons: no number circle at phone size (keys 1-4 still work; tablets and PC keep the circles). The word stays on one line and shrinks to fit, down to 72% of its size (useFitLine); it never hyphenates, and only below the minimum wraps at spaces or between letters. The letter-count rule (`data-long`) is gone.
+- Settings > Game > **Wait for the right answer** (off by default, on this device): in multiple-choice games a wrong pick shakes, then turns red and dim and drops out; the question stays (the right word is not shown, the blank stays open) and the song waits at the end of the line until the right word is picked. Only the first pick is sent and scored (a wrong one: 0 points, multiplier back to x1); later picks score nothing and cost nothing. Typing games ignore it.
+- Lyric window: every line keeps one size, weight, letter-spacing and padding in every state, so the question line never rewraps or pushes the lines below. The question line is marked by an accent bar and timecode, the sung line by its band, the distance by colour only (320 ms colour transition).
+- Progress strip: the playhead is always yellow (`--accent`, with a soft halo) and pulses while the game waits for an answer; the yellow cap that jumped between questions is gone.
+- Tests: `lib/fit-line.test.ts`, `hooks/useGame.test.tsx`, CSS guards; e2e `wait-right.cjs` (fit at 390 / 360 with text x1.45 and x1.6, tablet, PC; the wait flow), `line-stable.cjs` now checks that no line or slot box moves when the question moves.
+
 ## Cloud sync: review fixes (beta 0.3.0)
 - A refresh token is refreshed (and revoked) with the Google client that issued it (pop-up tokens with the Web client); the fake Drive now refuses the wrong client.
 - State files and backups are validated field by field before anything is written (types, enums, lengths, song keys, settings against their fields); invalid records are dropped, a damaged backup is refused, and a restore is one transaction that rolls back whole. Game ids are unique across accounts and handled as such.

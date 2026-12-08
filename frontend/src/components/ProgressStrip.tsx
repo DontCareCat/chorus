@@ -18,7 +18,7 @@ interface Props {
   lines: readonly StripLine[];
   /** how far forward a scrub may go (the first open question + grace) */
   limit: number;
-  /** the game waits for an answer: the playhead turns accent */
+  /** the game waits for an answer: the (accent) playhead pulses */
   waiting: boolean;
   peaks: Peaks | null;
   enabled: boolean;
@@ -31,6 +31,9 @@ interface Props {
 
 const RESULT_VAR: Record<LineResult, string> = { open: "--text", correct: "--correct", wrong: "--wrong", almost: "--almost" };
 const BLEND_MS = 200;
+/** one breath of the waiting playhead */
+export const PULSE_MS = 1200;
+const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * The player's progress strip (design guide section 23): a window onto the song with now fixed at the centre, drawn on a canvas once per frame, plus
@@ -116,11 +119,15 @@ export function ProgressStrip(props: Props) {
         ctx.globalAlpha = m.o;
         ctx.fillStyle = colors[RESULT_VAR[m.result]]!;
         ctx.beginPath(); ctx.roundRect(m.x - 1, m.y, 2, m.h, 1); ctx.fill();
-        if (m.cap) { ctx.fillStyle = colors["--accent"]!; ctx.beginPath(); ctx.roundRect(m.x - 3, Math.max(0, m.y - 4), 6, 4, 2); ctx.fill(); }
       }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = q.waiting && !busy ? colors["--accent"]! : colors["--text"]!;
+      // the playhead is the one yellow mark (beta 0.3.1): always --accent, with a soft halo; it pulses while the game waits for an answer
+      const waiting = q.waiting && !busy, still = reduced();
+      const a = waiting && !still ? 0.675 + 0.325 * Math.cos((at / PULSE_MS) * Math.PI * 2) : 1;
+      ctx.fillStyle = colors["--accent"]!;
+      if (!(waiting && still)) { ctx.globalAlpha = 0.22 * a; ctx.beginPath(); ctx.roundRect(w / 2 - 3, 0, 6, h, 3); ctx.fill(); }
+      ctx.globalAlpha = a;
       ctx.beginPath(); ctx.roundRect(w / 2 - 1, 0, 2, h, 1); ctx.fill();
+      ctx.globalAlpha = 1;
     };
     raf = requestAnimationFrame(frame);
 

@@ -3,20 +3,21 @@ import { useExitTransition } from "../hooks/useExitTransition";
 import { en } from "../i18n/en";
 import { Icon } from "./Icon";
 
-export type ToastData = { kind: "ok" | "error" | "progress"; text: string };
+/** "miss": a passing remark about a wrong pick (red cross); it leaves by itself like a success. */
+export type ToastData = { kind: "ok" | "miss" | "error" | "progress"; text: string };
 
 /** Holds one floating message. A success leaves by itself after `okMs`; progress stays while the work runs; an error stays until dismissed. */
 export function useToast(okMs = 4000) {
   const [toast, setToast] = useState<ToastData | null>(null);
   useEffect(() => {
-    if (toast?.kind !== "ok") return;
+    if (toast?.kind !== "ok" && toast?.kind !== "miss") return;
     const id = setTimeout(() => setToast(null), okMs);
     return () => clearTimeout(id);
   }, [toast, okMs]);
   return [toast, setToast] as const;
 }
 
-const ICON = { ok: "check", error: "warning", progress: "spinner" } as const;
+const ICON = { ok: "check", miss: "close", error: "warning", progress: "spinner" } as const;
 
 /** The one floating message: surface, line, shadow, a coloured icon and the words. Fades in with an 8 px slide, fades out the same way. */
 export function Toast({ toast, onDismiss, pill = false }: { toast: ToastData | null; onDismiss?: () => void; pill?: boolean }) {

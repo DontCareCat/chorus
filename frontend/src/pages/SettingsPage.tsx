@@ -15,6 +15,7 @@ import { forgetQueueLevel } from "../hooks/useQueueActions";
 import { useThumb } from "../hooks/useThumb";
 import { useTheme } from "../hooks/useTheme";
 import { useLyricFocus } from "../hooks/useLyricFocus";
+import { useWaitRight } from "../hooks/useWaitRight";
 import type { QueueLevel } from "../lib/queue";
 import { Toast, useToast } from "../components/Toast";
 import { en } from "../i18n/en";
@@ -60,6 +61,7 @@ export function SettingsPage() {
   const [dialog, setDialog] = useState<"password" | "terms" | "about" | null>(null);
   const theme = useTheme();
   const lyric = useLyricFocus();
+  const waitRight = useWaitRight();
   const queueThumb = useThumb();
   const fadeThumb = useThumb();
   const themeThumb = useThumb<HTMLDivElement>();
@@ -223,6 +225,7 @@ export function SettingsPage() {
             <button type="button" aria-pressed={lyric.focus === "line"} onClick={() => { lyric.setFocus("line"); setNotice({ kind: "ok", text: en.settings.saved }); }}>{en.settings.lyricFocusLine}</button>
           </div>
         </ChoiceRow>
+        <SwitchRow title={en.settings.waitRight} help={en.settings.waitRightHelp} checked={waitRight.on} onChange={(v) => { waitRight.setOn(v); setNotice({ kind: "ok", text: en.settings.saved }); }} />
         <ChoiceRow title={en.settings.audioPanel} help={en.settings.audioHelp}>
           <div className="segmented thumbs" role="group" aria-label={en.settings.audioPanel} ref={audioThumb}>
             {(["webaudio", "direct"] as const).map((k) => (
