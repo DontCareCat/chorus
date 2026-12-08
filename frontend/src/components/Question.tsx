@@ -94,7 +94,8 @@ export const Question = memo(function Question({ question: q, siblings, results,
           {q.options.map((o, i) => {
             let s: string | undefined;
             if (result) {
-              if (result.correct === undefined) s = o.id === result.selectedOptionId ? undefined : "dim";
+              // not judged yet; with Wait for the right answer (tries are kept) the others keep their look, so a wrong pick does not make them flicker back
+              if (result.correct === undefined) s = o.id === result.selectedOptionId ? (tried?.length ? "pending" : undefined) : tried?.length ? undefined : "dim";
               else if (o.id === result.correctOptionId) s = "correct";
               else if (o.id === result.selectedOptionId || tried?.includes(o.id)) s = "wrong";
               else s = "dim";

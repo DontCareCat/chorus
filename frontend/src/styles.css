@@ -382,6 +382,7 @@ button.tag { cursor: pointer; font-family: inherit; }
 .opt[data-state="correct"] { background: color-mix(in oklch, var(--correct) 18%, transparent); border-color: var(--correct); color: var(--correct); animation: settle 0.2s ease-out; }
 .opt[data-state="wrong"] { background: color-mix(in oklch, var(--wrong) 18%, transparent); border-color: var(--wrong); color: var(--wrong); animation: settle 0.16s ease-out; }
 .opt[data-state="dim"] { color: var(--text-3); }
+.opt[data-state="pending"] { background: var(--surface-2); } /* wait for the right answer: picked, not judged yet */
 /* wait for the right answer: a wrong pick shakes in the full wrong colour, then settles red and low-contrast, out of play */
 .opt[data-state="tried"] { background: color-mix(in oklch, var(--wrong) 7%, transparent); border-color: color-mix(in oklch, var(--wrong) 35%, var(--line)); color: color-mix(in oklch, var(--wrong) 55%, var(--text-4)); animation: opt-shake 0.36s ease-out, opt-tried 0.64s ease-out; }
 .opt[data-state="tried"] .opt-text { text-decoration: line-through; text-decoration-thickness: 1.5px; }
