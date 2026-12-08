@@ -33,11 +33,13 @@ const RESULT_VAR: Record<LineResult, string> = { open: "--text", correct: "--cor
 const BLEND_MS = 200;
 /** one breath of the waiting playhead */
 export const PULSE_MS = 1200;
-const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * The player's progress strip (design guide section 23): a window onto the song with now fixed at the centre, drawn on a canvas once per frame, plus
- * the time left to its right. The song slides under the playhead; dragging it (touch, mouse, trackpad sideways) scrubs.
+ * The player's progress strip (design guide section 23): a window onto the song with now fixed at the centre, drawn on a canvas, plus
+ * the time left to its right. The canvas is redrawn only when its picture changes (the song moved by a device pixel, the lines, peaks, size or
+ * colours changed): a canvas repainted every frame kept a phone's WebView compositing at ~15 fps on the game screen, and every database call
+ * (they go over the bridge on that thread) took ~250 ms, so an answer took seconds. The playhead and its halo are elements over the canvas;
+ * their pulse while the game waits is a CSS opacity animation. The song slides under the playhead; dragging it (touch, mouse, trackpad sideways) scrubs.
  */
 export function ProgressStrip(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -84,6 +86,7 @@ export function ProgressStrip(props: Props) {
     };
     readColors();
     let peaksSince = 0, hadPeaks = false, n = 0, last = performance.now(), raf = 0, shownText = timeEl.current?.textContent ?? "", shownBubble = "";
+    let drawn: { px: number; w: number; h: number; dpr: number; lines: unknown; peaks: unknown; blend: number; colors: string } | null = null;
     const frame = (at: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(64, at - last);
@@ -110,6 +113,12 @@ export function ProgressStrip(props: Props) {
       if (q.peaks && !hadPeaks) { hadPeaks = true; peaksSince = at; }
       if (!q.peaks) hadPeaks = false;
       const blend = q.peaks ? Math.min(1, (at - peaksSince) / BLEND_MS) : 0;
+      const waiting = q.waiting && !busy;
+      if (el.dataset.wait !== String(waiting)) el.dataset.wait = String(waiting);
+      // nothing to redraw while the picture is the same (paused, waiting at a line): the canvas then costs nothing
+      const px = Math.round((now / q.windowSeconds) * w * dpr), colorKey = colors["--text"]! + colors["--correct"] + colors["--wrong"] + colors["--almost"];
+      if (drawn && drawn.px === px && drawn.w === w && drawn.h === h && drawn.dpr === dpr && drawn.lines === q.lines && drawn.peaks === q.peaks && drawn.blend === blend && drawn.colors === colorKey) return;
+      drawn = { px, w, h, dpr, lines: q.lines, peaks: q.peaks, blend, colors: colorKey };
       const { ticks, marks } = layoutStrip({ now, duration: q.duration, width: w, height: h, halfWindow: q.windowSeconds / 2, peaks: q.peaks, lines: q.lines, blend });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
@@ -120,13 +129,6 @@ export function ProgressStrip(props: Props) {
         ctx.fillStyle = colors[RESULT_VAR[m.result]]!;
         ctx.beginPath(); ctx.roundRect(m.x - 1, m.y, 2, m.h, 1); ctx.fill();
       }
-      // the playhead is the one yellow mark (beta 0.3.1): always --accent, with a soft halo; it pulses while the game waits for an answer
-      const waiting = q.waiting && !busy, still = reduced();
-      const a = waiting && !still ? 0.675 + 0.325 * Math.cos((at / PULSE_MS) * Math.PI * 2) : 1;
-      ctx.fillStyle = colors["--accent"]!;
-      if (!(waiting && still)) { ctx.globalAlpha = 0.22 * a; ctx.beginPath(); ctx.roundRect(w / 2 - 3, 0, 6, h, 3); ctx.fill(); }
-      ctx.globalAlpha = a;
-      ctx.beginPath(); ctx.roundRect(w / 2 - 1, 0, 2, h, 1); ctx.fill();
       ctx.globalAlpha = 1;
     };
     raf = requestAnimationFrame(frame);
@@ -197,6 +199,9 @@ export function ProgressStrip(props: Props) {
         onKeyDown={onKeyDown}
       >
         <canvas ref={canvas} aria-hidden="true" />
+        {/* the playhead, the one yellow mark (beta 0.3.1): always --accent with a soft halo; it pulses while the game waits (styles.css) */}
+        <i className="strip-halo" aria-hidden="true" />
+        <i className="strip-head" aria-hidden="true" />
         <div className="strip-bubble" ref={bubble} aria-hidden="true" hidden />
       </div>
       <span className="transport-time" ref={timeEl} aria-hidden="true" />

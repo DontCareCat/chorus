@@ -436,6 +436,15 @@ button.tag { cursor: pointer; font-family: inherit; }
 .strip[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .strip canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the playhead (always --accent, 2px, with a 6px halo at 22%) is two elements over the canvas; while the game waits it pulses on the compositor (PULSE_MS) */
+.strip-head, .strip-halo { position: absolute; top: 0; bottom: 0; left: 50%; pointer-events: none; background: var(--accent); }
+.strip-head { width: 2px; margin-left: -1px; border-radius: 1px; }
+.strip-halo { width: 6px; margin-left: -3px; border-radius: 3px; opacity: 0.22; }
+.strip[data-wait="true"] .strip-head { animation: strip-pulse 1.2s ease-in-out infinite; }
+.strip[data-wait="true"] .strip-halo { animation: strip-pulse-halo 1.2s ease-in-out infinite; }
+@keyframes strip-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes strip-pulse-halo { 0%, 100% { opacity: 0.22; } 50% { opacity: 0.077; } }
+@media (prefers-reduced-motion: reduce) { .strip[data-wait="true"] .strip-head { animation: none; } .strip[data-wait="true"] .strip-halo { animation: none; opacity: 0; } }
 .strip-bubble { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 9px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; z-index: 2; }
 .strip-bubble[hidden] { display: none; }
 .volume { display: flex; align-items: center; gap: 4px; width: 150px; flex: none; }
