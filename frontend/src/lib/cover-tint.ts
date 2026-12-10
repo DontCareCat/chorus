@@ -67,7 +67,8 @@ export function loadTint(url: string): Promise<Tint | null> {
         } catch { done(null); }
       };
       img.onerror = () => done(null);
-      img.src = url;
+      // a URL of its own: the copy an <img> already fetched without CORS may be cached, and the pixels of that one cannot be read
+      img.src = `${url}${url.includes("?") ? "&" : "?"}tint=1`;
     });
     cache.set(url, p);
   }
