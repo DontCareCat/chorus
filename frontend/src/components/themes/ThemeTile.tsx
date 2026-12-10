@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import type { CSSProperties } from "react";
+import { useLongPress } from "../../hooks/useLongPress";
 import { en } from "../../i18n/en";
 import { tokens, speedVars, varsOf } from "../../themes/theme";
 import type { Theme, ThemeData } from "../../themes/theme";
@@ -30,9 +32,16 @@ export function Swatch({ theme, fx }: { theme: ThemeData & { tokens?: Theme["tok
 
 export function ThemeTile({ theme, on, fx, onTap, onMore }: { theme: Theme; on: boolean; fx: boolean; onTap: () => void; onMore: (anchor: HTMLElement) => void }) {
   const anim = animLabel(theme);
+  const tile = useRef<HTMLButtonElement>(null);
+  const press = useLongPress({ onLongPress: () => onMore(tile.current!), touchOnly: false }); // the menu of the ⋮ button, which a phone does not have
   return (
     <li className="th-tl">
-      <button type="button" className="th-tile" aria-pressed={on} aria-label={on ? `${theme.name}, ${t.inUse}` : theme.name} onClick={onTap} data-theme-tile={theme.id}>
+      <button type="button" className="th-tile" aria-pressed={on} aria-label={on ? `${theme.name}, ${t.inUse}` : theme.name} data-theme-tile={theme.id} ref={tile}
+        {...press.handlers}
+        onPointerDown={(e) => { if (e.button === 0) press.handlers.onPointerDown(e); }}
+        onClick={() => { if (!press.consumeClick()) onTap(); }}
+        onContextMenu={(e) => { e.preventDefault(); onMore(e.currentTarget); }} // a right click, the menu key, a screen reader's hold
+      >
         <Swatch theme={theme} fx={fx} />
         <span className="th-name">{theme.name}</span>
         {anim && <span className="th-anim"><Icon name="radar" /><span>{anim}</span></span>}

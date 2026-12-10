@@ -70,7 +70,12 @@ const lrc = ["Ich gehe jeden Morgen zur Arbeit", "Du hast mich gefragt und ich h
     await page.waitForSelector("[data-theme-tile]");
     ok((await page.locator('[data-theme-tile^="custom:"]').count()) === 1, "Discard leaves the saved theme as it was");
 
-    await page.getByRole("button", { name: "More: Blue one" }).click();
+    if (await page.getByRole("button", { name: "More: Blue one" }).isVisible()) await page.getByRole("button", { name: "More: Blue one" }).click();
+    else { // a phone: press and hold the card
+      const mine = page.locator('.th-tile:has-text("Blue one")').first(); await mine.evaluate((e) => e.scrollIntoView({ block: "center" })); await page.waitForTimeout(200);
+      const box = await mine.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + 30); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    }
     await page.getByRole("menuitem", { name: "Share or export" }).click();
     await page.waitForSelector(".th-code");
     const code = await page.textContent(".th-code");
@@ -152,6 +157,18 @@ const lrc = ["Ich gehe jeden Morgen zur Arbeit", "Du hast mich gefragt und ich h
     await search.fill("Zw"); await search.blur();
     ok((await search.evaluate((e) => getComputedStyle(e, "::-webkit-search-cancel-button").opacity)) === "1", "the search keeps its cross without the focus");
     await p.waitForTimeout(200); if (SHOTS) await p.screenshot({ path: `${SHOTS}/search.png` });
+    await c.close();
+  }
+
+  for (const [what, o, dots] of [["phone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 0], ["phone on its side", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }, 0], ["tablet", { viewport: { width: 800, height: 1280 }, isMobile: true, hasTouch: true }, 1], ["PC", { viewport: { width: 1280, height: 800 } }, 1]]) {
+    const c = await browser.newContext(o); const p = await c.newPage();
+    await p.goto(B + "#/settings/themes"); await p.waitForSelector("[data-theme-tile]");
+    ok((await p.locator(".th-more").first().isVisible()) === !!dots, `${what}: ${dots ? "keeps" : "has no"} ⋮ on the cards`);
+    const tile = p.locator('[data-theme-tile="preset:paper"]'); await tile.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
+    const was = await p.evaluate(() => document.documentElement.dataset.themeId);
+    const box = await tile.boundingBox();
+    await p.mouse.move(box.x + box.width / 2, box.y + 30); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up(); await p.waitForTimeout(300);
+    ok((await p.getByRole("menuitem", { name: "Edit a copy" }).count()) === 1 && (await p.evaluate(() => document.documentElement.dataset.themeId)) === was, `${what}: press and hold opens the menu and does not use the theme`);
     await c.close();
   }
 
