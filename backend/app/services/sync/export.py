@@ -4,9 +4,9 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import AppSetting, DictionaryEntry, Game, Lyrics, LyricsSource, Playlist, PlaylistSong, Song, SongSource, SyncTombstone, User
+from app.db.models import AppSetting, DictionaryEntry, Game, Lyrics, LyricsSource, Playlist, PlaylistSong, Song, SongSource, SyncTombstone, User, UserTheme
 from app.services.sync.hlc import EPOCH, LEGACY_DELETION
-from app.services.sync.model import PROFILE_FIELDS, PROFILE_KEY, REVIEW_FIELDS, SYNCED_SETTINGS, iso, new_state, song_key
+from app.services.sync.model import PROFILE_FIELDS, PROFILE_KEY, REVIEW_FIELDS, SYNCED_SETTINGS, iso, new_state, song_key, theme_key
 from app.services.sync.track import account_device_id, word_key
 
 
@@ -45,7 +45,7 @@ def lyrics_record(row: Lyrics, with_lines: bool = False) -> dict:
 def build_records(session: Session, user: User, with_lines: bool = False) -> tuple[dict, dict]:
     """(records, tombstones) of the person's data and the shared library. `with_lines`: LRCLIB lyrics carry their lines too (a backup must stand alone)."""
     songs, keys = song_records(session)
-    out: dict = {"songs": songs, "lyrics": {}, "timing": {}, "games": {}, "dictionary": {}, "playlists": {}, "settings": {}, "profile": {}}
+    out: dict = {"songs": songs, "lyrics": {}, "timing": {}, "games": {}, "dictionary": {}, "playlists": {}, "themes": {}, "settings": {}, "profile": {}}
 
     by_song: dict[int, list[Lyrics]] = {}
     for row in session.scalars(select(Lyrics).order_by(Lyrics.id)):
@@ -83,12 +83,15 @@ def build_records(session: Session, user: User, with_lines: bool = False) -> tup
     for p in session.scalars(select(Playlist).where(Playlist.user_id == user.id).order_by(Playlist.id)):
         out["playlists"][p.name.lower()] = {"updated_at": stamp_of(p.sync_updated_at), "name": p.name, "songs": members.get(p.id, [])}
 
+    for th in session.scalars(select(UserTheme).where(UserTheme.user_id == user.id).order_by(UserTheme.id)):
+        out["themes"][theme_key(th.uuid)] = {"updated_at": stamp_of(th.sync_updated_at), "name": th.name, "base": th.base, "created_at": iso(th.created_at), **json.loads(th.data)}
+
     for row in session.scalars(select(AppSetting).where(AppSetting.key.in_(SYNCED_SETTINGS))):
         out["settings"][row.key] = {"updated_at": stamp_of(row.sync_updated_at), "value": json.loads(row.value)}
 
     out["profile"][PROFILE_KEY] = {"updated_at": stamp_of(user.sync_updated_at), **{f: getattr(user, f) for f in PROFILE_FIELDS}}
 
-    tombstones: dict = {"songs": {}, "dictionary": {}, "playlists": {}}
+    tombstones: dict = {"songs": {}, "dictionary": {}, "playlists": {}, "themes": {}}
     for s in session.scalars(select(Song).where(Song.removed.is_(True))):  # hidden before sync existed: no tombstone was written then, the deletion is still a deletion
         tombstones["songs"][song_key(s.content_hash)] = LEGACY_DELETION
     for t in session.scalars(select(SyncTombstone).where((SyncTombstone.user_id == user.id) | SyncTombstone.user_id.is_(None))):

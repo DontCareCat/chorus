@@ -14,13 +14,13 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     AppSetting, DictionaryEntry, DictionaryExample, Game, LyricLine, Lyrics, LyricsSource, LyricsStatus, Playlist, PlaylistSong, Song, SongSource,
-    SyncTombstone, User,
+    SyncTombstone, User, UserTheme,
 )
 from app.db.models.types import utcnow
 from app.services.sync import schema
 from app.services.sync.export import build_records, lyrics_choice, stamp_of
 from app.services.sync.merge import _canon, _review_rank
-from app.services.sync.model import PROFILE_FIELDS, PROFILE_KEY, REVIEW_FIELDS, content_hash_of, iso, parse_iso, song_key
+from app.services.sync.model import PROFILE_FIELDS, PROFILE_KEY, REVIEW_FIELDS, content_hash_of, iso, parse_iso, song_key, theme_key
 from app.services.sync.track import clock, word_key
 
 
@@ -31,6 +31,7 @@ class ApplyResult:
     songs_hidden: int = 0
     words: int = 0
     playlists: int = 0
+    themes: int = 0
     games: int = 0
     settings: int = 0
     lyrics_to_fetch: list[int] = field(default_factory=list)  # ids of LRCLIB lyrics rows that are chosen but have no lines yet
@@ -204,6 +205,28 @@ def _apply_playlists(session: Session, user: User, merged: dict, current: dict, 
             res.playlists += 1
 
 
+def _apply_themes(session: Session, user: User, merged: dict, current: dict, tombs: dict, res: ApplyResult) -> None:
+    mine = {theme_key(t.uuid): t for t in session.scalars(select(UserTheme).where(UserTheme.user_id == user.id))}
+    for key, rec in merged["records"]["themes"].items():
+        if _deleted_after(tombs, "themes", key, rec["updated_at"]):
+            continue
+        row = mine.get(key)
+        if row is not None and not _wins(rec, current["themes"].get(key)):
+            continue
+        if row is None:
+            row = UserTheme(user_id=user.id, uuid=key.removeprefix("theme:"))
+            if rec.get("created_at"):
+                row.created_at = parse_iso(rec["created_at"])
+            session.add(row)
+        row.name, row.base, row.updated_at, row.sync_updated_at = rec["name"], rec["base"], utcnow(), rec["updated_at"]
+        row.data = json.dumps({"colors": rec["colors"], "effects": rec["effects"]}, sort_keys=True)
+        res.themes += 1
+    for key, at in merged["tombstones"]["themes"].items():
+        if key in mine and key not in merged["records"]["themes"] and not _wins_record_over_tombstone(current["themes"].get(key), at):
+            session.delete(mine[key])
+            res.themes += 1
+
+
 def _apply_games(session: Session, user: User, merged: dict, songs: dict[str, Song], res: ApplyResult) -> None:
     have = set(session.scalars(select(Game.public_id)))  # of every account: the id is unique in the whole table (another account's copy of a game stays its own)
     for pid, rec in merged["records"]["games"].items():
@@ -276,6 +299,7 @@ def apply_state(session: Session, user: User, merged: dict, commit: bool = True)
         _apply_timing(merged, current, songs)
         _apply_dictionary(session, user, merged, current, tombs, songs, res)
         _apply_playlists(session, user, merged, current, tombs, songs, res)
+        _apply_themes(session, user, merged, current, tombs, res)
         _apply_games(session, user, merged, songs, res)
         _apply_settings(session, merged, current, res)
         profile = merged["records"]["profile"].get(PROFILE_KEY)

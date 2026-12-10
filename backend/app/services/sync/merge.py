@@ -8,7 +8,7 @@ import json
 
 from app.services.sync.model import REVIEW_FIELDS, SCHEMA, SYNCED_SETTINGS, TOMBSTONE_ENTITIES, empty_records, empty_tombstones, valid_song_key
 
-LWW_KINDS = ("songs", "lyrics", "timing", "playlists", "settings", "profile")
+LWW_KINDS = ("songs", "lyrics", "timing", "playlists", "themes", "settings", "profile")
 
 
 def _canon(value) -> str:

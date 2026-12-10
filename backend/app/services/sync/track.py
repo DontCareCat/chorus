@@ -11,9 +11,9 @@ from contextlib import contextmanager
 from sqlalchemy import event, func, inspect, select
 from sqlalchemy.orm import Session
 
-from app.db.models import AppSetting, DictionaryEntry, DictionaryExample, Lyrics, LyricsSource, Playlist, PlaylistSong, Song, SyncTombstone, User
+from app.db.models import AppSetting, DictionaryEntry, DictionaryExample, Lyrics, LyricsSource, Playlist, PlaylistSong, Song, SyncTombstone, User, UserTheme
 from app.services.sync.hlc import HLC, clock_for, parse_stamp
-from app.services.sync.model import PROFILE_FIELDS, SYNCED_SETTINGS, song_key
+from app.services.sync.model import PROFILE_FIELDS, SYNCED_SETTINGS, song_key, theme_key
 
 DEVICE_ID_SETTING = "sync_device_id"  # in app_settings, but not a RuntimeSettings field: never synced
 SONG_FIELDS = ("title", "artist", "album", "language", "language_source", "lyrics_offset")
@@ -51,7 +51,7 @@ def _seed(session: Session, hlc: HLC) -> None:
         if hlc.device_id in _seeded:
             return
         best = ""
-        for col in (Song.sync_updated_at, Song.sync_timing_at, Lyrics.sync_updated_at, DictionaryEntry.sync_updated_at, Playlist.sync_updated_at, AppSetting.sync_updated_at, User.sync_updated_at, SyncTombstone.deleted_at):
+        for col in (Song.sync_updated_at, Song.sync_timing_at, Lyrics.sync_updated_at, DictionaryEntry.sync_updated_at, Playlist.sync_updated_at, UserTheme.sync_updated_at, AppSetting.sync_updated_at, User.sync_updated_at, SyncTombstone.deleted_at):
             top = session.scalar(select(func.max(col)))
             if top and top > best:
                 try:
@@ -132,7 +132,7 @@ def track_changes(session: Session, _context, _instances) -> None:
     if session.info.get("sync_no_track"):
         return
     new, dirty, deleted = list(session.new), [o for o in session.dirty if session.is_modified(o)], list(session.deleted)
-    if not any(isinstance(o, (Song, Lyrics, DictionaryEntry, DictionaryExample, Playlist, PlaylistSong, AppSetting, User)) for o in (*new, *dirty, *deleted)):
+    if not any(isinstance(o, (Song, Lyrics, DictionaryEntry, DictionaryExample, Playlist, PlaylistSong, UserTheme, AppSetting, User)) for o in (*new, *dirty, *deleted)):
         return
     session.info["sync_changed"] = True
     with session.no_autoflush:
@@ -166,6 +166,9 @@ def _track(session: Session, new: list, dirty: list, deleted: list) -> None:
         elif isinstance(o, Playlist) and o.sync_updated_at is None:
             _stamp(o, stamp())
             drop_tombstone(session, "playlists", o.name.lower(), o.user_id)
+        elif isinstance(o, UserTheme) and o.sync_updated_at is None:
+            _stamp(o, stamp())
+            drop_tombstone(session, "themes", theme_key(o.uuid), o.user_id)
         elif isinstance(o, PlaylistSong):
             _touch_playlist(session, o.playlist_id, stamp)
         elif isinstance(o, AppSetting) and o.key in SYNCED_SETTINGS and o.sync_updated_at is None and o.value != json.dumps(_default_of(o.key)):
@@ -205,6 +208,9 @@ def _track(session: Session, new: list, dirty: list, deleted: list) -> None:
                 _stamp(o, stamp())
         elif isinstance(o, PlaylistSong):
             _touch_playlist(session, o.playlist_id, stamp)
+        elif isinstance(o, UserTheme):
+            if _changed(o, "name", "base", "data") and not _changed(o, "sync_updated_at"):
+                _stamp(o, stamp())
         elif isinstance(o, AppSetting):
             if o.key in SYNCED_SETTINGS and _changed(o, "value") and not _changed(o, "sync_updated_at"):
                 _stamp(o, stamp())
@@ -225,6 +231,8 @@ def _track(session: Session, new: list, dirty: list, deleted: list) -> None:
             put_tombstone(session, "dictionary", word_key(o.language, o.word), stamp(), o.user_id)
         elif isinstance(o, Playlist) and o.user_id not in gone_users:
             put_tombstone(session, "playlists", o.name.lower(), stamp(), o.user_id)
+        elif isinstance(o, UserTheme) and o.user_id not in gone_users:
+            put_tombstone(session, "themes", theme_key(o.uuid), stamp(), o.user_id)
         elif isinstance(o, PlaylistSong):
             _touch_playlist(session, o.playlist_id, stamp)
 

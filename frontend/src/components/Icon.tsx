@@ -66,6 +66,10 @@ import personSvg from "@material-symbols/svg-400/outlined/person.svg?raw";
 import uploadSvg from "@material-symbols/svg-400/outlined/upload.svg?raw";
 import computerSvg from "@material-symbols/svg-400/outlined/computer.svg?raw";
 
+import shareSvg from "@material-symbols/svg-400/outlined/ios_share.svg?raw";
+import cloudDoneSvg from "@material-symbols/svg-400/outlined/cloud_done.svg?raw";
+import fileSvg from "@material-symbols/svg-400/outlined/description.svg?raw";
+
 const pathOf = (svg: string): string => /<path d="([^"]+)"/.exec(svg)?.[1] ?? "";
 
 const PATHS = {
@@ -134,6 +138,9 @@ const PATHS = {
   person: pathOf(personSvg),
   upload: pathOf(uploadSvg),
   computer: pathOf(computerSvg),
+  share: pathOf(shareSvg),
+  cloudDone: pathOf(cloudDoneSvg),
+  file: pathOf(fileSvg),
 } as const;
 
 export type IconName = keyof typeof PATHS;

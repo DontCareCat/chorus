@@ -5,6 +5,10 @@ import { AuthProvider } from "./hooks/useAuth";
 import { ConfirmProvider } from "./components/Confirm";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./styles.css";
+import "./themes.css";
+import { startThemes } from "./hooks/useTheme";
+
+startThemes();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

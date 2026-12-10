@@ -13,11 +13,13 @@ import { useAuth } from "../hooks/useAuth";
 import { useLayout } from "../hooks/useLayout";
 import { forgetQueueLevel } from "../hooks/useQueueActions";
 import { useThumb } from "../hooks/useThumb";
-import { useTheme } from "../hooks/useTheme";
+import { findTheme, useThemes } from "../hooks/useTheme";
+import { tokens } from "../themes/theme";
 import { useLyricFocus } from "../hooks/useLyricFocus";
 import { useWaitRight } from "../hooks/useWaitRight";
 import type { QueueLevel } from "../lib/queue";
 import { Toast, useToast } from "../components/Toast";
+import { Icon } from "../components/Icon";
 import { en } from "../i18n/en";
 import { paths } from "../router";
 import { api, ApiError } from "../services/api";
@@ -59,12 +61,11 @@ export function SettingsPage() {
   const [form, setForm] = useState<SettingsDto | null>(null);
   const [notice, setNotice] = useToast(2500);
   const [dialog, setDialog] = useState<"password" | "terms" | "about" | null>(null);
-  const theme = useTheme();
+  const themes = useThemes();
   const lyric = useLyricFocus();
   const waitRight = useWaitRight();
   const queueThumb = useThumb();
   const fadeThumb = useThumb();
-  const themeThumb = useThumb<HTMLDivElement>();
   const modeThumb = useThumb();
   const focusThumb = useThumb();
   const audioThumb = useThumb();
@@ -163,13 +164,7 @@ export function SettingsPage() {
       )}
 
       <SettingsCard id="appearance" title={en.settings.sections.appearance}>
-        <ChoiceRow title={en.theme.label}>
-          <div className="segmented thumbs" role="group" aria-label={en.theme.label} ref={themeThumb}>
-            {(["system", "light", "dark"] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={theme.theme === t} onClick={() => theme.setTheme(t)}>{en.theme[t]}</button>
-            ))}
-          </div>
-        </ChoiceRow>
+        <ThemeRow state={themes} />
       </SettingsCard>
 
       <SettingsCard id="lyrics" title={en.settings.sections.lyrics}>
@@ -309,6 +304,20 @@ export function SettingsPage() {
         </Dialog>
       )}
     </>
+  );
+}
+
+/** The way to the themes page: what is in use, in four of its colours. */
+function ThemeRow({ state }: { state: ReturnType<typeof useThemes> }) {
+  const { theme, match, fx, day, night, custom } = state;
+  const tk = tokens(theme);
+  const moving = fx && (theme.effects.border !== "none" || theme.effects.background !== "none");
+  const help = match ? en.theme.rowMatch(findTheme(day, custom).name, findTheme(night, custom).name) : `${theme.name}. ${moving ? en.theme.rowOn : en.theme.rowStill}`;
+  return (
+    <a className="srow th-row" data-kind="picker" href={paths.themes()}>
+      <div className="srow-text"><strong>{en.theme.label}</strong><small>{help}</small></div>
+      <span className="th-dots" aria-hidden="true">{[tk.bg, tk.surface, tk.fill, tk.accent].map((c, i) => <i key={i} style={{ background: c }} />)}<Icon name="chevronRight" /></span>
+    </a>
   );
 }
 

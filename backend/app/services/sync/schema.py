@@ -7,7 +7,8 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr, ValidationError, field_validator
 
 from app.services.sync.hlc import parse_stamp
-from app.services.sync.model import PROFILE_KEY, SYNCED_SETTINGS, parse_iso, valid_song_key
+from app.schemas.theme import ThemeIn
+from app.services.sync.model import PROFILE_KEY, SYNCED_SETTINGS, THEME_KEY, parse_iso, valid_song_key
 
 Num = StrictInt | StrictFloat
 Short = Annotated[StrictStr, Field(max_length=300)]
@@ -133,6 +134,15 @@ class _Playlist(_Base):
     songs: list[StrictStr]
 
 
+class _Theme(_Base, ThemeIn):
+    created_at: StrictStr | None = None
+
+    @field_validator("created_at")
+    @classmethod
+    def _created(cls, v: str | None) -> str | None:
+        return _iso(v)
+
+
 class _Profile(_Base):
     display_name: Annotated[StrictStr, Field(min_length=1, max_length=64)]
     daily_card_limit: Annotated[StrictInt, Field(ge=0)]
@@ -140,7 +150,7 @@ class _Profile(_Base):
     dictionary_mode: Literal["auto", "manual"]
 
 
-MODELS = {"songs": _Song, "lyrics": _Lyrics, "timing": _Timing, "dictionary": _Word, "playlists": _Playlist, "profile": _Profile}
+MODELS = {"songs": _Song, "lyrics": _Lyrics, "timing": _Timing, "dictionary": _Word, "playlists": _Playlist, "themes": _Theme, "profile": _Profile}
 
 
 def problem(kind: str, key: str, rec: object) -> str | None:
@@ -169,6 +179,8 @@ def problem(kind: str, key: str, rec: object) -> str | None:
             model = MODELS[kind].model_validate(rec)
             if kind == "dictionary" and key != f"{model.language}:{model.word}":
                 return "the key is not language:word"
+            if kind == "themes" and not THEME_KEY.match(key):
+                return "not a theme key"
             if kind == "playlists":
                 if key != model.name.lower():
                     return "the key is not the name"

@@ -1,0 +1,118 @@
+// Custom themes (design guide section 29) at phone, landscape and PC size: use, undo, make, save, share, import, effects.
+// Stack: any fresh server with the built frontend, e.g. (from backend/)  uv run python -m app.launcher serve --port 18400 --data-dir <tmp>
+//   CHORUS_URL=http://localhost:18400/ SHOTS=<dir> node frontend/e2e/themes.cjs
+const { chromium } = require("playwright");
+const audit = require("./audit-fn.cjs");
+const B = process.env.CHORUS_URL ?? "http://localhost:18400/";
+const SHOTS = process.env.SHOTS;
+const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };
+const wav = (secs) => { const n = 8000 * secs, d = Buffer.alloc(44 + n * 2); d.write("RIFF", 0); d.writeUInt32LE(36 + n * 2, 4); d.write("WAVEfmt ", 8); d.writeUInt32LE(16, 16); d.writeUInt16LE(1, 20); d.writeUInt16LE(1, 22); d.writeUInt32LE(8000, 24); d.writeUInt32LE(16000, 28); d.writeUInt16LE(2, 32); d.writeUInt16LE(16, 34); d.write("data", 36); d.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) d.writeInt16LE((i * 37) % 3000, 44 + i * 2); return d; };
+const lrc = ["Ich gehe jeden Morgen zur Arbeit", "Du hast mich gefragt und ich hab nichts gesagt", "Wir fahren mit dem Zug zum Bahnhof", "Die Sonne scheint über der Stadt"].map((t, i) => `[00:${String(i * 5).padStart(2, "0")}.00] ${t}`).join("\n");
+
+(async () => {
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  for (const [w, h, label, touch] of [[390, 844, "phone", true], [844, 390, "landscape", true], [1280, 800, "pc", false]]) {
+    console.log(`[${label} ${w}x${h}]`);
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, colorScheme: "dark", acceptDownloads: true });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${label}-${name}.png` }); };
+    const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+    const fits = async (name) => {
+      const r = await page.evaluate(audit);
+      ok(r.out.length === 0 && r.stretched.length === 0, `${name}: ${r.out.length + r.stretched.length ? [...r.out, ...r.stretched].join(" | ") : "no box has content touching its edge"}`);
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: no sideways scroll`);
+    };
+    for (const t of await (await page.request.get(B + "api/themes")).json()) await page.request.delete(B + `api/themes/${t.id}`);
+
+    await page.goto(B + "#/settings"); await page.waitForSelector(".th-row");
+    await shot("01-settings");
+    await page.click(".th-row"); await page.waitForSelector("[data-theme-tile]");
+    await page.waitForTimeout(500); await shot("02-themes"); await fits("themes page");
+    ok((await page.locator("[data-theme-tile]").count()) === 11, "3 built-in themes and 8 presets");
+
+    const before = await bg();
+    await page.click('[data-theme-tile="preset:gamenight"]');
+    ok((await bg()) === "#0b0712", "a tap uses the theme at once");
+    ok((await page.evaluate(() => document.documentElement.dataset.fxb)) === "rgb", "its moving border is on");
+    await page.waitForTimeout(500); await shot("03-gamenight");
+    await page.click(".toast-act");
+    ok((await bg()) === before, "Undo brings the old one back");
+
+    await page.getByRole("button", { name: "New theme" }).first().click();
+    await page.waitForSelector(".th-ed");
+    ok(await page.getByRole("button", { name: "Save" }).isEnabled(), "a new theme can be saved");
+    await page.waitForTimeout(300); await shot("04-editor"); await fits("editor");
+    await page.click('[data-color="fill"]'); await page.waitForSelector(".th-pk");
+    ok((await page.getAttribute(".th-ed-preview .th-pv", "data-spot")) === "fill", "the preview spotlights the picked colour");
+    await page.fill(".th-pk-hex", "#33aaff");
+    await page.waitForTimeout(300); await shot("05-picker"); await fits("picker");
+    if (label === "phone") await page.getByRole("button", { name: "Done" }).click();
+    else if (label === "landscape") await page.getByRole("button", { name: "Back to list" }).click();
+    await page.getByRole("button", { name: "Effects" }).click();
+    await page.click('.th-fxopt[data-option="rgb"]'); await page.click('.th-fxopt[data-option="stars"]');
+    await page.waitForTimeout(500); await shot("06-effects"); await fits("effects");
+    await page.getByLabel("Name").fill("Blue one");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.waitForSelector('.th-status[data-dirty="false"]');
+    const saved = await (await page.request.get(B + "api/themes")).json();
+    ok(saved.length === 1 && saved[0].name === "Blue one" && saved[0].colors.fill === "#33aaff" && saved[0].effects.background === "stars", "saved on the server");
+    ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--fill").trim())) === "#33aaff", "saving puts it to use");
+
+    await page.getByLabel("Name").fill("Changed");
+    await page.getByRole("button", { name: "Back to Settings" }).click();
+    await page.waitForSelector(".th-leave, .tool-sheet");
+    await page.waitForTimeout(400); await shot("07-leave");
+    await page.getByRole("button", { name: "Discard" }).click();
+    await page.waitForSelector("[data-theme-tile]");
+    ok((await page.locator('[data-theme-tile^="custom:"]').count()) === 1, "Discard leaves the saved theme as it was");
+
+    await page.getByRole("button", { name: "More: Blue one" }).click();
+    await page.getByRole("menuitem", { name: "Share or export" }).click();
+    await page.waitForSelector(".th-code");
+    const code = await page.textContent(".th-code");
+    ok(code.startsWith("CHORUS-THEME-1:"), "a theme code is offered");
+    await page.waitForTimeout(400); await shot("08-share");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Share file" }).click()]);
+    ok(download.suggestedFilename() === "Blue one.chorus-theme", "the file is named after the theme");
+    await page.keyboard.press("Escape"); await page.waitForSelector(".th-code", { state: "detached" });
+
+    await page.getByRole("button", { name: "Import a theme" }).click();
+    await page.fill("textarea.th-field", "hello");
+    ok((await page.textContent(".th-err")).includes("CHORUS-THEME-1:"), "something else is refused with a reason");
+    await page.fill("textarea.th-field", code);
+    await page.waitForTimeout(400); await shot("09-import");
+    await page.getByRole("button", { name: "Just add it" }).click();
+    await page.waitForSelector("textarea.th-field", { state: "detached" });
+    ok((await page.locator('[data-theme-tile^="custom:"]').count()) === 2, "the imported theme is added under a free name");
+
+    await page.reload(); await page.waitForSelector('[data-theme-tile^="custom:"]');
+    ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--fill").trim())) === "#33aaff", "the theme is back after a reload");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload(); await page.waitForSelector("[data-theme-tile]");
+    ok(await page.evaluate(() => !document.documentElement.dataset.fxb && !document.documentElement.dataset.fxg), "reduced motion stops the effects");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    ok(errors.length === 0, "no page errors " + errors.join(" | "));
+    await ctx.close();
+  }
+
+  // the app in four themes
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const song = await (await page.request.post(B + "api/songs", { multipart: { file: { name: "Band - Lied.wav", mimeType: "audio/wav", buffer: wav(25) } } })).json();
+  await page.request.post(B + `api/songs/${song.id}/lyrics/upload`, { multipart: { file: { name: "l.lrc", mimeType: "text/plain", buffer: Buffer.from(lrc) } } });
+  const game = await (await page.request.post(B + "api/games", { data: { song_id: song.id, difficulty: "easy" } })).json();
+  for (const id of ["dark", "light", "hc", "preset:gamenight", "preset:starry", "preset:paper"]) {
+    await page.goto(B);
+    await page.evaluate((v) => { localStorage.setItem("chorus-theme", v); localStorage.removeItem("chorus-theme-night"); }, id);
+    for (const [name, hash, sel] of [["library", "#/", ".song"], ["game", `#/games/${game.public_id}`, ".opt"], ["settings", "#/settings", ".scard"]]) {
+      await page.goto(B + hash); await page.reload(); await page.waitForSelector(sel, { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/app-${id.replace(":", "-")}-${name}.png` });
+    }
+  }
+  await browser.close();
+  console.log(process.exitCode ? "FAILED" : "THEMES PASSED");
+})();

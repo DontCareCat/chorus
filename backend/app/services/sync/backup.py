@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings as env
 from app.core.errors import AppError
-from app.db.models import DictionaryEntry, Game, Playlist, PlaylistSong, User
+from app.db.models import DictionaryEntry, Game, Playlist, PlaylistSong, User, UserTheme
 from app.services.sync import hlc, schema
 from app.services.sync.apply import apply_state
 from app.services.sync.export import build_records
@@ -19,14 +19,15 @@ from app.services.sync.model import PROFILE_FIELDS, PROFILE_KEY, SYNCED_SETTINGS
 from app.services.sync.track import clock
 
 BACKUP_FORMAT = "chorus-backup"
-BACKUP_SCHEMA = 18  # the web database's migration number; the phone counts its own (the `platform` field says which)
+BACKUP_SCHEMA = 19  # the web database's migration number; the phone counts its own (the `platform` field says which)
 PLATFORM = "web"
 MAX_BACKUP_BYTES = 200 * 1024 * 1024
 
-TABLE_OF = {"songs": "songs", "lyrics": "lyrics", "timing": "song_timing", "games": "games", "dictionary": "dictionary_entries", "playlists": "playlists", "settings": "app_settings"}
+TABLE_OF = {"songs": "songs", "lyrics": "lyrics", "timing": "song_timing", "games": "games", "dictionary": "dictionary_entries", "playlists": "playlists", "themes": "user_themes", "settings": "app_settings"}
 REQUIRED = {  # what a row must have for the restore to work with it
     "songs": ("title", "artist", "language", "kind"), "lyrics": ("source", "is_synced"), "timing": ("times",), "games": ("song_key", "score", "started_at", "finished_at"),
     "dictionary": ("language", "word", "surface"), "playlists": ("name", "songs"), "settings": ("value",),
+    "themes": ("name", "base", "colors", "effects"),
 }
 
 
@@ -110,6 +111,9 @@ def restore_backup(session: Session, user: User, doc: dict, now: datetime | None
         for p in session.scalars(select(Playlist).where(Playlist.user_id == user.id)):
             session.execute(delete(PlaylistSong).where(PlaylistSong.playlist_id == p.id))
             session.delete(p)
+        if "user_themes" in doc["tables"]:  # a backup from before themes says nothing about them: they stay
+            for theme in session.scalars(select(UserTheme).where(UserTheme.user_id == user.id)):
+                session.delete(theme)
         session.flush()  # (the tombstones of the clearing exist from here, with stamps older than the ones below)
         clock_ = clock(session)
         for kind, recs in records.items():

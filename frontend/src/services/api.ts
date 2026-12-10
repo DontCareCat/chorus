@@ -1,4 +1,8 @@
 import type { GameDto, GameMode, Match } from "../types/game";
+import type { ThemeData } from "../themes/theme";
+
+/** One of the person's own themes; `id` is its uuid. */
+export type ThemeDto = ThemeData & { id: string };
 
 /** Fired when the server says nobody may use it without signing in (guests switched off). */
 export const AUTH_REQUIRED = "chorus:auth-required";
@@ -507,6 +511,10 @@ export const api = {
   retryLyrics: (ids?: number[]) => request<{ queued: number }>("/api/songs/lyrics/retry", json("POST", ids ? { ids } : {})),
   deleteSongs: (ids: number[]) =>
     request<{ hidden: number; deleted: number; missing: number }>("/api/songs/bulk-delete", json("POST", { ids })),
+  themes: () => request<ThemeDto[]>("/api/themes"),
+  createTheme: (theme: ThemeData) => request<ThemeDto>("/api/themes", json("POST", theme)),
+  updateTheme: (id: string, theme: ThemeData) => request<ThemeDto>(`/api/themes/${encodeURIComponent(id)}`, json("PATCH", theme)),
+  deleteTheme: (id: string) => request<null>(`/api/themes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   playlists: () => request<PlaylistDto[]>("/api/playlists"),
   playlist: (id: number) => request<PlaylistDetailDto>(`/api/playlists/${id}`),
   createPlaylist: (name: string) => request<PlaylistDto>("/api/playlists", json("POST", { name })),

@@ -1965,6 +1965,152 @@
     },
     "tombstones": {}
    }
+  },
+  {
+   "name": "themes: the later edit wins, a deletion removes an older theme",
+   "local": {
+    "deviceId": "a",
+    "schema": 1,
+    "records": {
+     "themes": {
+      "theme:11111111-2222-3333-4444-555555555555": {
+       "updated_at": "2026-01-01T00:00:00.001Z-0000-a",
+       "name": "Old",
+       "base": "dark",
+       "created_at": "2026-01-01T00:00:00.000Z",
+       "colors": {
+        "bg": "#101010",
+        "surface": "#181818",
+        "text": "#eeeeee",
+        "fill": "#f3e749",
+        "accent": "#f0d947",
+        "correct": "#63d18f",
+        "almost": "#ffa659",
+        "wrong": "#f97770",
+        "line": null
+       },
+       "effects": {
+        "border": "none",
+        "background": "none",
+        "speed": "calm",
+        "on": [
+         "cards",
+         "bars",
+         "focus"
+        ]
+       }
+      },
+      "theme:22222222-2222-3333-4444-555555555555": {
+       "updated_at": "2026-01-01T00:00:00.001Z-0000-a",
+       "name": "Gone",
+       "base": "dark",
+       "created_at": "2026-01-01T00:00:00.000Z",
+       "colors": {
+        "bg": "#101010",
+        "surface": "#181818",
+        "text": "#eeeeee",
+        "fill": "#f3e749",
+        "accent": "#f0d947",
+        "correct": "#63d18f",
+        "almost": "#ffa659",
+        "wrong": "#f97770",
+        "line": null
+       },
+       "effects": {
+        "border": "none",
+        "background": "none",
+        "speed": "calm",
+        "on": [
+         "cards",
+         "bars",
+         "focus"
+        ]
+       }
+      }
+     }
+    },
+    "tombstones": {}
+   },
+   "remotes": [
+    {
+     "deviceId": "b",
+     "schema": 1,
+     "records": {
+      "themes": {
+       "theme:11111111-2222-3333-4444-555555555555": {
+        "updated_at": "2026-01-01T00:00:00.002Z-0000-b",
+        "name": "New",
+        "base": "dark",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "colors": {
+         "bg": "#101010",
+         "surface": "#181818",
+         "text": "#eeeeee",
+         "fill": "#f3e749",
+         "accent": "#f0d947",
+         "correct": "#63d18f",
+         "almost": "#ffa659",
+         "wrong": "#f97770",
+         "line": null
+        },
+        "effects": {
+         "border": "none",
+         "background": "none",
+         "speed": "calm",
+         "on": [
+          "cards",
+          "bars",
+          "focus"
+         ]
+        }
+       }
+      }
+     },
+     "tombstones": {
+      "themes": {
+       "theme:22222222-2222-3333-4444-555555555555": "2026-01-01T00:00:00.003Z-0000-b"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "records": {
+     "themes": {
+      "theme:11111111-2222-3333-4444-555555555555": {
+       "updated_at": "2026-01-01T00:00:00.002Z-0000-b",
+       "name": "New",
+       "base": "dark",
+       "created_at": "2026-01-01T00:00:00.000Z",
+       "colors": {
+        "bg": "#101010",
+        "surface": "#181818",
+        "text": "#eeeeee",
+        "fill": "#f3e749",
+        "accent": "#f0d947",
+        "correct": "#63d18f",
+        "almost": "#ffa659",
+        "wrong": "#f97770",
+        "line": null
+       },
+       "effects": {
+        "border": "none",
+        "background": "none",
+        "speed": "calm",
+        "on": [
+         "cards",
+         "bars",
+         "focus"
+        ]
+       }
+      }
+     }
+    },
+    "tombstones": {
+     "themes": {
+      "theme:22222222-2222-3333-4444-555555555555": "2026-01-01T00:00:00.003Z-0000-b"
+     }
+    }
+   }
   }
  ]
 }

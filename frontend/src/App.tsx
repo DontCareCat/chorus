@@ -4,6 +4,9 @@ import { useAuth } from "./hooks/useAuth";
 import { useGameLock, useKeyboardFit, useLayout } from "./hooks/useLayout";
 import { NavFade } from "./components/NavFade";
 import { TimingPage } from "./pages/TimingPage";
+import { ThemeEditorPage } from "./pages/ThemeEditorPage";
+import { ThemesPage } from "./pages/ThemesPage";
+import { loadThemes } from "./hooks/useTheme";
 import { MainNav } from "./components/MainNav";
 import { QueueBar } from "./components/QueueBar";
 import { GamePage } from "./pages/GamePage";
@@ -33,7 +36,7 @@ export function sectionName(route: Route): string | null {
     case "playlists": case "playlist": return en.nav.playlists;
     case "dictionary": case "review": return en.nav.dictionary;
     case "scores": return en.nav.scores;
-    case "settings": case "backups": return en.nav.settings;
+    case "settings": case "backups": case "themes": case "themeEditor": return en.nav.settings;
     default: return null;
   }
 }
@@ -56,6 +59,9 @@ export function App() {
   const [cards, setCards] = useState(0);
   const [wave, setWave] = useState(0); // counts wordmark clicks; a new key restarts the bar animation
   const signedIn = auth.user !== null;
+  // the person's own themes: read again for each account (the colours in use are already on screen from this device's copy)
+  const userId = auth.user?.id;
+  useEffect(() => { if (userId !== undefined) loadThemes().catch(() => undefined); }, [userId]);
   // how many cards are waiting (the badge on "Dictionary"); looked up again whenever the page changes
   useEffect(() => {
     if (!signedIn || route.name === "login") return;
@@ -102,12 +108,17 @@ export function App() {
       </>
     );
   }
+  if (!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "themeEditor") { // the theme editor is a tool page too
+    return <ThemeEditorPage id={route.id} copy={route.copy} />;
+  }
   return (
     <div className="shell" data-route={route.name} data-layout={layout} data-nav={showNav ? (phone ? "tabs" : "rail") : undefined}>
+      <span className="th-bg th-app-bg" aria-hidden="true" />
       {!(isGame && phone) && (
         <header className="topbar">
           {scoresPage && <a className="top-back" href={paths.scores()} aria-label={en.scores.back} title={en.scores.back}><Icon name="arrowBack" /></a>}
           {phone && route.name === "backups" && <a className="top-back" href={paths.settings()} aria-label={en.sync.backupsPage.back} title={en.sync.backupsPage.back}><Icon name="arrowBack" /></a>}
+          {phone && route.name === "themes" && <a className="top-back" href={paths.settings()} aria-label={en.themes.back} title={en.themes.back}><Icon name="arrowBack" /></a>}
           <a className="wordmark" href={paths.library()} onClick={() => setWave((n) => n + 1)} aria-label={phone && section ? en.appName : undefined}>
             <span className="bars" key={wave} data-wave={wave > 0 || undefined} aria-hidden="true"><i /><i /><i /></span>
             {phone && section ? <span className="wm-section" aria-hidden="true">{section}</span> : en.appName}
@@ -131,6 +142,7 @@ export function App() {
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "game" && <GamePage publicId={route.publicId} key={route.publicId} />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "settings" && <SettingsPage />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "backups" && <BackupsPage />}
+        {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "themes" && <ThemesPage />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "scores" && <ScoresPage song={route.song} />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "dictionary" && <DictionaryPage />}
         {!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "review" && <ReviewPage />}

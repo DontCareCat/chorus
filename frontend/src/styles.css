@@ -405,7 +405,7 @@ button.tag { cursor: pointer; font-family: inherit; }
 .lw-text { position: relative; display: block; transform-origin: 0 1em; transform: scale(0.82); transition: transform 0.32s var(--ease-standard); }
 .lw-line[data-d="0"] .lw-text { transform: none; }
 /* the line being sung: a pale yellow bar on the left that grows from its centre, and a brighter timecode */
-.lw-line::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: color-mix(in oklch, var(--accent) 50%, var(--line-strong)); transform: scaleY(0); opacity: 0; transition: transform 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); pointer-events: none; }
+.lw-line::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; border-radius: 2px; background: var(--sung); transform: scaleY(0); opacity: 0; transition: transform 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); pointer-events: none; }
 .lw-line time { font-size: 13px; color: var(--text-4); font-variant-numeric: tabular-nums; opacity: 0.7; transition: color 0.32s var(--ease-standard), opacity 0.32s var(--ease-standard); }
 @media (prefers-reduced-motion: reduce) { .lw-line, .lw-line time, .lw-line::before, .lw-text { transition: none; } }
 .lw-line[data-d="1"] { color: var(--text-2); }

@@ -9,6 +9,9 @@ export type Route =
   | { name: "game"; publicId: string }
   | { name: "settings" }
   | { name: "backups" }
+  | { name: "themes" }
+  /** the theme editor: a theme of one's own (`copy: false`), or a new one started from `id` */
+  | { name: "themeEditor"; id: string; copy: boolean }
   | { name: "scores"; song: number | "all" | null }
   | { name: "dictionary" }
   | { name: "review" }
@@ -20,6 +23,9 @@ export function parseRoute(hash: string): Route {
   if (path === "/") return { name: "library" };
   if (path === "/settings") return { name: "settings" };
   if (path === "/settings/backups") return { name: "backups" };
+  if (path === "/settings/themes") return { name: "themes" };
+  const themeEdit = /^\/settings\/themes\/(edit|new)\/([a-z0-9:-]+)$/i.exec(path);
+  if (themeEdit) return { name: "themeEditor", id: themeEdit[2]!, copy: themeEdit[1] === "new" };
   if (path === "/scores") return { name: "scores", song: null };
   const scoresSong = /^\/scores\/(all|\d+)$/.exec(path);
   if (scoresSong) return { name: "scores", song: scoresSong[1] === "all" ? "all" : Number(scoresSong[1]) };
@@ -43,6 +49,9 @@ export const paths = {
   library: () => "#/",
   settings: () => "#/settings",
   settingsBackups: () => "#/settings/backups",
+  themes: () => "#/settings/themes",
+  themeEdit: (id: string) => `#/settings/themes/edit/${id}`,
+  themeNew: (from: string) => `#/settings/themes/new/${from}`,
   scores: () => "#/scores",
   scoresSong: (id: number | "all") => `#/scores/${id}`,
   dictionary: () => "#/dictionary",

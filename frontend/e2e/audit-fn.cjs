@@ -9,7 +9,7 @@ const audit = () => {
   for (const el of document.querySelectorAll("body *")) {
     const cs = getComputedStyle(el);
     if (!visible(cs) || !(filled(cs) || bordered(cs))) continue;
-    if (el.matches("html, body, .shell, main, svg, svg *, input[type=range], option, mark, i, kbd, .bars, .dot, .pwbox, .cover, .cover *, img, textarea, input, select, progress, .lw-track *")) continue;
+    if (el.matches("html, body, .shell, main, svg, svg *, input[type=range], option, mark, i, kbd, .bars, .dot, .pwbox, .cover, .cover *, img, textarea, input, select, progress, .lw-track *, .th-pv, .th-pv *, .th-sw, .th-sw *")) continue; // (the theme pictures are miniatures, not boxes of the app)
     const r = el.getBoundingClientRect();
     if (r.width < 60 || r.height < 24 || r.width > innerWidth - 2) continue; // tiny tags / full-page backgrounds
     if (cs.borderRadius === "0px" && !bordered(cs)) continue;
