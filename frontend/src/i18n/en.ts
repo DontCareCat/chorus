@@ -253,8 +253,8 @@ export const en = {
 
       showAll: "Show all",
       auto: "Auto",
-      every: "Every colour",
-      everyHelp: "23 tones one by one. Most are worked out from the ones above.",
+      every: "Advanced",
+      everyHelp: "Coming soon",
       done: "Done",
       backToList: "Back to list",
       hex: "Hex colour",
