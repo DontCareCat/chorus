@@ -2,6 +2,7 @@
 // elementsFromPoint inside it), nothing scrolls, the answers end above the player bar; typing with the keyboard open keeps a 52 px field and
 // the player; the queue (a sheet or a panel) and the score gain stay clear of it. Needs the network: the real YouTube player is used.
 //   (own stack as in scores-and-layout.cjs)  CHORUS_URL=http://localhost:18205/ node frontend/e2e/youtube-layout.cjs
+require("./skip-setup.cjs");
 const { chromium, request } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18205/";
 const VIDEO = process.env.YT_VIDEO ?? "dQw4w9WgXcQ";

@@ -17,6 +17,11 @@ import { findTheme, useThemes } from "../hooks/useTheme";
 import { tokens } from "../themes/theme";
 import { useLyricFocus } from "../hooks/useLyricFocus";
 import { useWaitRight } from "../hooks/useWaitRight";
+import { useAnswerBy } from "../hooks/useAnswerBy";
+import { WhatsNewPill } from "../components/whatsnew/WhatsNewPill";
+import { openWhatsNew } from "../lib/whats-new-open";
+import { appVersion, baseVersion, releaseFor } from "../lib/whats-new";
+import { PLATFORM } from "../lib/platform";
 import type { QueueLevel } from "../lib/queue";
 import { Toast, useToast } from "../components/Toast";
 import { Icon } from "../components/Icon";
@@ -64,6 +69,8 @@ export function SettingsPage() {
   const themes = useThemes();
   const lyric = useLyricFocus();
   const waitRight = useWaitRight();
+  const answer = useAnswerBy();
+  const answerThumb = useThumb();
   const queueThumb = useThumb();
   const fadeThumb = useThumb();
   const modeThumb = useThumb();
@@ -95,6 +102,7 @@ export function SettingsPage() {
     return (
       <>
         <div className="page-head"><h1>{en.settings.title}</h1></div>
+        {phone && <WhatsNewPill />}
         <div className="settings-layout" data-phone={phone || undefined}>
           <SectionNav sections={sections} current={current} onJump={jump} phone={phone} />
           <div className="settings-body" aria-busy="true"><section className="scard"><h2 className="scard-label">{sections[0]!.title}</h2><div className="scard-body sk-card" /></section></div>
@@ -143,6 +151,7 @@ export function SettingsPage() {
 
   const body = (
     <div className="settings-body">
+      {!phone && <WhatsNewPill />}
       {user && (
         <SettingsCard id="account" title={en.settings.sections.account}>
           <div className="srow" data-kind="account">
@@ -196,6 +205,13 @@ export function SettingsPage() {
       </SettingsCard>
 
       <SettingsCard id="playing" title={en.settings.sections.playing}>
+        <ChoiceRow title={en.settings.answerBy} help={en.settings.answerByHelp}>
+          <div className="segmented thumbs" role="group" aria-label={en.settings.answerBy} ref={answerThumb}>
+            {(["choice", "typing"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={answer.mode === m} onClick={() => { answer.setMode(m); setNotice({ kind: "ok", text: en.settings.saved }); }}>{en.settings.answerModes[m]}</button>
+            ))}
+          </div>
+        </ChoiceRow>
         <ChoiceRow title={en.queue.settingsLabel} help={en.queue.progressiveHelp}>
           <div className="segmented queue-levels thumbs" role="group" aria-label={en.queue.settingsLabel} ref={queueThumb}>
             {(["progressive", ...LEVELS] as QueueLevel[]).map((l) => (
@@ -277,6 +293,13 @@ export function SettingsPage() {
         <ActionRow title={en.appName} help={about.data ? en.settings.versionLine(about.data.version) : undefined} helpClass="about-version">
           <button type="button" className="btn secondary small" onClick={() => setDialog("about")}>{en.settings.aboutLicences}</button>
         </ActionRow>
+        {releaseFor(appVersion(), PLATFORM) && (
+          <button type="button" className="srow" data-kind="nav" onClick={openWhatsNew}>
+            <div className="srow-text"><strong>{en.whatsNew.aboutRow}</strong></div>
+            <span className="srow-value">{baseVersion(appVersion())}</span><span className="chev"><Icon name="chevronRight" /></span>
+          </button>
+        )}
+        <ActionRow title={en.whatsNew.guideRow}><a className="btn secondary small" href={paths.setup()}>{en.whatsNew.runAgain}</a></ActionRow>
       </SettingsCard>
     </div>
   );
@@ -284,6 +307,7 @@ export function SettingsPage() {
   return (
     <>
       <div className="page-head"><h1>{en.settings.title}</h1></div>
+      {phone && <WhatsNewPill />}
       <div className="settings-layout" data-phone={phone || undefined}>
         <SectionNav sections={sections} current={current} onJump={jump} phone={phone} />
         {body}

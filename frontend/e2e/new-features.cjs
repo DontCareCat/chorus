@@ -7,6 +7,7 @@
 //   song 1 "Band - Testlied.wav" (60 s) gets lyrics id 1 from the fake LRCLIB; song 2 any other song
 //   CHORUS_URL=http://localhost:18201/ DB_PATH=D/app.db node frontend/e2e/new-features.cjs
 // DB_PATH is only used to look up which option is the right one (the page never knows before an answer).
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const { execFileSync } = require("child_process");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";

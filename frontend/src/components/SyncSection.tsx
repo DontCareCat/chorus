@@ -80,7 +80,7 @@ function AccountRow({ status, admin }: { status: SyncStatusDto; admin: boolean }
   );
 }
 
-function CodeCard({ status, secondsLeft, onCancel, say }: { status: SyncStatusDto; secondsLeft: number; onCancel: () => void; say: Say }) {
+export function CodeCard({ status, secondsLeft, onCancel, say }: { status: SyncStatusDto; secondsLeft: number; onCancel: () => void; say: Say }) {
   const flow = status.flow!;
   const [copied, setCopied] = useState(false);
   useEffect(() => { if (!copied) return; const id = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(id); }, [copied]);

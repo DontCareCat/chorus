@@ -5,6 +5,7 @@
 // A: not connected -> pop-up sign-in -> set a sync password -> synced -> Backups sub-page (menu, download, delete, restore) -> change password.
 // B: device code -> enter the sync password (wrong, then right) -> A's song arrives as a cloud song -> devices list. Then states (offline, sign in
 // again), disconnect, and the same screens at 390 and 844x390.
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs");

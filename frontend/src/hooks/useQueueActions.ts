@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { announce, useQueue } from "./useQueue";
+import { answerBy } from "./useAnswerBy";
 import { en } from "../i18n/en";
 import { queueLevel } from "../lib/progressive";
 import * as Q from "../lib/queue";
@@ -20,14 +21,14 @@ export function useQueueActions() {
   const store = useQueue();
   const add = useCallback(async (ids: number[]) => {
     const difficulty = await level();
-    const r = store.add(ids, { difficulty, mode: "choice" });
+    const r = store.add(ids, { difficulty, mode: answerBy() });
     if (r.added === 0 && ids.length > 0) announce(en.queue.already);
     else announce(en.queue.addedToast(r.added, Q.upcoming(store.snapshot()).length));
   }, [store]);
   const play = useCallback(async (songs: SongDto[], shuffle: boolean) => {
     const usable = songs.filter((s) => s.available && s.lyrics_status === "found");
     if (usable.length === 0) { announce(en.queue.skippedNote(songs.length)); return; }
-    store.start(usable.map((s) => s.id), { difficulty: await level(), mode: "choice" }, shuffle);
+    store.start(usable.map((s) => s.id), { difficulty: await level(), mode: answerBy() }, shuffle);
     if (usable.length < songs.length) announce(en.queue.skippedNote(songs.length - usable.length));
   }, [store]);
   /** Start the next song of the queue with its own difficulty and mode, move the queue on, and open the game. Returns the error text when it cannot.

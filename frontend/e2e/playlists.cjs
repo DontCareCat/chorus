@@ -1,5 +1,6 @@
 // Playlists (guide section 18): create, add from the ⋮ menu and from a selection, open, remove, rename, delete; phone sheet.
 // Isolated stack: backend :18201 with its own data dir.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/playlists.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

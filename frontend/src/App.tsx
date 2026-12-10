@@ -19,6 +19,12 @@ import { ReviewPage } from "./pages/ReviewPage";
 import { ScoresPage } from "./pages/ScoresPage";
 import { BackupsPage } from "./pages/BackupsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SetupPage } from "./pages/SetupPage";
+import { WhatsNew } from "./components/whatsnew/WhatsNew";
+import { useOnboarding } from "./hooks/useOnboarding";
+import { appVersion, earlierReleases, releaseFor } from "./lib/whats-new";
+import { closeWhatsNew, openWhatsNew } from "./lib/whats-new-open";
+import { PLATFORM } from "./lib/platform";
 import { SongPage } from "./pages/SongPage";
 import { api } from "./services/api";
 import { paths, useRoute } from "./router";
@@ -94,12 +100,26 @@ export function App() {
   const [toast, setToast] = useToast(3500);
   useEffect(() => onNotice(setToast), [setToast]);
   const admin = !!auth.user?.is_admin && !auth.user.is_guest;
-  const [askSource, setAskSource] = useLyricsSourcePrompt(admin);
+  const ready = !auth.loading && auth.unreachable === null && !needsSignIn && auth.user !== null;
+  const [setupPending, setSetupPending] = useState(false);
+  const [askSource, setAskSource] = useLyricsSourcePrompt(admin, !setupPending);
+  const onboarding = useOnboarding(route, auth.user, ready, askSource);
+  useEffect(() => setSetupPending(onboarding.pending), [onboarding.pending]); // on a fresh install the guide asks for the lyrics service instead of the window
+  useEffect(() => { if (route.name === "whatsNew" && ready) { location.replace(paths.settings()); openWhatsNew(); } }, [route.name, ready]);
+  const release = releaseFor(appVersion(), PLATFORM);
   const showNav = !isGame && !needsSignIn && route.name !== "login";
   const section = sectionName(route);
   useEffect(() => { document.title = section ? `${section} \u00b7 ${en.appName}` : en.appName; }, [section]);
   const scoresPage = phone && route.name === "scores" && route.song !== null; // a board is a page of its own on a phone: the back arrow goes before the logo
 
+  if (ready && route.name === "setup") { // the setup guide is a tool page: no header, tabs or queue bar
+    return (
+      <>
+        <SetupPage />
+        <div className="toast-lane"><Toast toast={toast} pill /></div>
+      </>
+    );
+  }
   if (!auth.loading && auth.unreachable === null && !needsSignIn && route.name === "timing") { // a full-screen tool page like the game: no header, tabs or queue bar
     return (
       <>
@@ -150,6 +170,7 @@ export function App() {
       </main>
       {askSource && route.name !== "login" && <LyricsSourceWindow onDone={(text) => { setAskSource(false); setToast({ kind: "ok", text }); }} />}
       <div className="toast-lane"><Toast toast={toast} pill /></div>
+      {onboarding.open && ready && release && <WhatsNew release={release} earlier={earlierReleases(appVersion(), PLATFORM)} onClose={closeWhatsNew} />}
       {showNav && phone && <NavFade />}
       {showNav && <MainNav variant={phone ? "tabs" : "rail"} route={route.name} cards={cards} />}
     </div>

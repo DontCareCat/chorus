@@ -166,6 +166,9 @@ class AccountPatch(BaseModel):
     translation_language: str | None = Field(None, min_length=2, max_length=16)
     daily_card_limit: int | None = Field(None, ge=0, le=1000)
     dictionary_mode: Literal["auto", "manual"] | None = None
+    whats_new_seen: str | None = Field(None, min_length=1, max_length=64)
+    whats_new_since: str | None = Field(None, min_length=1, max_length=64)
+    setup_done: str | None = Field(None, min_length=1, max_length=64)
 
 
 class DeckImportResult(BaseModel):

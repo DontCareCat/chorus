@@ -1,5 +1,6 @@
 // Beta 0.2.2: the lyrics lookup bar's results keep a gutter to the bar's right edge (same as the left one), at every width; no sideways scroll.
 //   CHORUS_URL=http://localhost:18201/ node frontend/e2e/lookup-gutter.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

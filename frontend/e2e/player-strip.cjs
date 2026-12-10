@@ -1,5 +1,6 @@
 // Beta 0.2.1: the player's progress strip (one row, no rewind / swipe / total / dots), drag to seek with fade + pause, the gate at the first open question,
 // loudness data, keyboard slider, toasts. Isolated stack: backend :18201 (own data dir) and fake-lrclib.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/player-strip.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const SHOTS = process.env.SHOTS;

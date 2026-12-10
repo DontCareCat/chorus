@@ -1,5 +1,6 @@
 // Beta 0.2.2: a song picked in the queue list during a game starts at once. Isolated stack: backend :18201 and fake-lrclib.
 //   CHORUS_URL=http://localhost:18201/ node frontend/e2e/queue-play-now.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

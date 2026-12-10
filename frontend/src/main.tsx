@@ -6,6 +6,8 @@ import { ConfirmProvider } from "./components/Confirm";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./styles.css";
 import "./themes.css";
+import "./whatsnew.css";
+import "./setup.css";
 import { startThemes } from "./hooks/useTheme";
 
 startThemes();

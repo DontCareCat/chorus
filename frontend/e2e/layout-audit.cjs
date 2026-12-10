@@ -2,6 +2,7 @@
 // right edge, and a segmented control / chip group must be as wide as its options. Runs on the main pages at phone and
 // desktop width, with a dictionary row open and the phone menu open (design guide section 14).
 // Stack as in dictionary.cjs (words from a game):  CHORUS_URL=http://localhost:18201/ node frontend/e2e/layout-audit.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

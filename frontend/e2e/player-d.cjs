@@ -1,5 +1,6 @@
 // Beta 0.2.0 group D: the game player (layout B), swipe for next, answers right above the player, the lyric window's focus modes and its smooth scroll.
 // Isolated stack: backend :18201 (own data dir) and fake-lrclib.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/player-d.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

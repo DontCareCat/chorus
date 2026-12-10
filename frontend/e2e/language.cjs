@@ -1,6 +1,7 @@
 // Real-browser checks of language detection for new songs and the language filter in the library.
 // Stack as in new-features.cjs (own data dir; the fake LRCLIB may stay unused: lyrics are uploaded here).
 //   CHORUS_URL=http://localhost:18201/ node frontend/e2e/language.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const pick = async (page, trigger, text) => { await page.locator(trigger).first().evaluate((el) => el.click()); const o = page.locator(".select-list [role=option]", { hasText: text }).first(); await o.waitFor(); await o.evaluate((el) => el.click()); }; // our dropdown (components/Select.tsx)

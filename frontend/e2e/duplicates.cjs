@@ -1,5 +1,6 @@
 // Real-browser checks of the Duplicates filter in the library (same file name, same title and artist).
 // Stack as in language.cjs (own data dir):  CHORUS_URL=http://localhost:18201/ node frontend/e2e/duplicates.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

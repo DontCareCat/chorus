@@ -1,6 +1,7 @@
 // Real-browser checks of: evenly spread questions, the two scoreboards, and that the game screen fits every kind of screen.
 // Same stack as new-features.cjs (own data dir, fake LRCLIB; song 1 = "Band - Testlied.wav" with lyrics id 1):
 //   CHORUS_URL=http://localhost:18201/ DB_PATH=D/app.db node frontend/e2e/scores-and-layout.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const { execFileSync } = require("child_process");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";

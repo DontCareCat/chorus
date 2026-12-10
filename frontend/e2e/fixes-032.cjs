@@ -2,6 +2,7 @@
 // misses reveal the word (Wait for the right answer); punctuation never starts a line; the selection bar leaves the first row free; the queue
 // takes the next cover's colour and has no yellow line.
 // Isolated stack: backend :18201 (own data dir).   CHORUS_URL=http://localhost:18201/ node frontend/e2e/fixes-032.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const SHOTS = process.env.SHOTS;

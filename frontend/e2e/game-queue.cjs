@@ -1,5 +1,6 @@
 // In the game: the queue button, the next song starting by itself after a queued game, play again after the song ran out, the filled sliders.
 // Isolated stack: backend :18201 with its own data dir.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/game-queue.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

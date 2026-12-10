@@ -1,5 +1,6 @@
 // The filters of every page are remembered in cookies and are still there after a reload (and in a new tab of the same browser).
 //   CHORUS_URL=http://localhost:18201/ node frontend/e2e/remembered-filters.cjs   (stack as in duplicates.cjs; dictionary words are added through games)
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

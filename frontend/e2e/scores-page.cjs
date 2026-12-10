@@ -1,5 +1,6 @@
 // Beta 0.2.2: the Scores page (list of finished songs with place, search, board per song, sub-page on a phone, split on wide screens).
 // Isolated stack: backend :18201 (own data dir) and fake-lrclib.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/scores-page.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const SHOTS = process.env.SHOTS;

@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { answerBy } from "../hooks/useAnswerBy";
 import { Cover } from "./Cover";
 import { CoverPicker } from "./CoverPicker";
 import { Dialog } from "./Dialog";
@@ -312,7 +313,7 @@ function StartPanel({ song, games }: { song: SongDto; games: GameSummaryDto[] })
   const [picked, setPicked] = useState<(typeof DIFFICULTIES)[number] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<GameMode>("choice");
+  const [mode, setMode] = useState<GameMode>(answerBy);
   const recommended = progressiveLevel(games, mode); // the level that follows the player's results (stars beside it); chosen when they have not picked one
   const difficulty = picked ?? recommended;
   const setDifficulty = setPicked;

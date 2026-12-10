@@ -1,6 +1,7 @@
 // Real-browser check of the UI flows: settings persistence, uploading lyrics, timing offset, resuming and finishing a game.
 // Same setup as browser-check.cjs (backend :8000 with songs 1 and 2 = tone files, song 1 has synced lyrics; `vite --port 5173`).
 // Song 2 must start without lyrics on a fresh database; the script itself is repeatable.
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:5173/";
 const pick = async (page, trigger, text) => { await page.locator(trigger).first().evaluate((el) => el.click()); const o = page.locator(".select-list [role=option]", { hasText: text }).first(); await o.waitFor(); await o.evaluate((el) => el.click()); }; // our dropdown (components/Select.tsx)

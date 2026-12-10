@@ -1,6 +1,7 @@
 // Beta 0.2.2: the Dictionary review with many examples: the examples scroll in their own box (fades only where content is cut off), Back and Next stay
 // fixed near the bottom above the tab bar. The examples are added to the reply of the answer call (no deck or song needed).
 //   CHORUS_URL=http://localhost:18201/ node frontend/e2e/review-layout.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const SHOTS = process.env.SHOTS;

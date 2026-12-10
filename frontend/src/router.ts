@@ -9,6 +9,8 @@ export type Route =
   | { name: "game"; publicId: string }
   | { name: "settings" }
   | { name: "backups" }
+  | { name: "setup" }
+  | { name: "whatsNew" }
   | { name: "themes" }
   /** the theme editor: a theme of one's own (`copy: false`), or a new one started from `id` */
   | { name: "themeEditor"; id: string; copy: boolean }
@@ -22,6 +24,8 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, "").replace(/\/+$/, "") || "/";
   if (path === "/") return { name: "library" };
   if (path === "/settings") return { name: "settings" };
+  if (path === "/setup") return { name: "setup" };
+  if (path === "/whats-new") return { name: "whatsNew" };
   if (path === "/settings/backups") return { name: "backups" };
   if (path === "/settings/themes") return { name: "themes" };
   const themeEdit = /^\/settings\/themes\/(edit|new)\/([a-z0-9:-]+)$/i.exec(path);
@@ -48,6 +52,7 @@ export function parseRoute(hash: string): Route {
 export const paths = {
   library: () => "#/",
   settings: () => "#/settings",
+  setup: () => "#/setup",
   settingsBackups: () => "#/settings/backups",
   themes: () => "#/settings/themes",
   themeEdit: (id: string) => `#/settings/themes/edit/${id}`,

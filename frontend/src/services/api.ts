@@ -420,6 +420,10 @@ export interface UserDto {
   translation_language: string;
   daily_card_limit: number; // 0 = unlimited
   dictionary_mode: "auto" | "manual"; // auto: answered words are added; manual: only the words the user picks
+  /** what this account has seen (web accounts; the guest and the phone app keep it on the device) */
+  whats_new_seen?: string | null;
+  whats_new_since?: string | null;
+  setup_done?: string | null;
 }
 
 export interface AuthStateDto {
@@ -618,7 +622,7 @@ export const api = {
   logout: () => request<AuthStateDto>("/api/auth/logout", { method: "POST" }),
   changePassword: (current: string, next: string) =>
     request<{ ok: boolean }>("/api/auth/password", json("POST", { current_password: current, new_password: next })),
-  updateAccount: (changes: { translation_language?: string; daily_card_limit?: number; dictionary_mode?: "auto" | "manual" }) => request<AuthStateDto>("/api/auth/me", json("PATCH", changes)),
+  updateAccount: (changes: { translation_language?: string; daily_card_limit?: number; dictionary_mode?: "auto" | "manual"; whats_new_seen?: string; whats_new_since?: string; setup_done?: string }) => request<AuthStateDto>("/api/auth/me", json("PATCH", changes)),
   dictionary: (opts: { status?: DictStatus; language?: string; q?: string; limit?: number; offset?: number } = {}) =>
     request<DictListDto>(`/api/dictionary?${new URLSearchParams({ status: opts.status ?? "all", ...(opts.language ? { language: opts.language } : {}), ...(opts.q ? { q: opts.q } : {}), limit: String(opts.limit ?? 100), offset: String(opts.offset ?? 0) })}`),
   setSuspended: (id: number, suspended: boolean) => request<DictEntryDto>(`/api/dictionary/${id}`, json("PATCH", { suspended })),

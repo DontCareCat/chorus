@@ -1,5 +1,6 @@
 // A Russian song on the web: language ru, choice and typing games with Cyrillic gaps and options, the lyric window shows the words, answers show the right word in its colour.
 // Isolated stack: backend :18201 and fake-lrclib.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/russian-game.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

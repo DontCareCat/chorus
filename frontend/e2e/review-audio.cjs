@@ -1,5 +1,6 @@
 // Beta 0.2.2: in the Dictionary review the recording button sits to the right of the asked word, centred on it (the card has_audio is faked
 // in the reply, no deck needed). Isolated stack: backend :18201 and fake-dictionary.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/review-audio.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

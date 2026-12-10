@@ -2,6 +2,7 @@
 // ahead x1.5 bonus, Space and number keys, the phone layout, the lyric window colours, and the separate scoreboard.
 // Stack as in new-features.cjs (own data dir, fake LRCLIB, song 1 with lyrics):
 //   CHORUS_URL=http://localhost:18201/ DB_PATH=D/app.db node frontend/e2e/typing-mode.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const { execFileSync } = require("child_process");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";

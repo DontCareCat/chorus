@@ -1,6 +1,7 @@
 // beta.26 redesign: song item (one tag style, status tag + bubble, length column), the bottom fade under the queue bar, the Add music
 // menu (sheet / popover with exit animation) and the Settings page. Isolated stack: backend :18211 (own data dir) with fake-lrclib.py on :18212.
 //   CHORUS_URL=http://localhost:18211/ node frontend/e2e/redesign26.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18211/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

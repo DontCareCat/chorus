@@ -1,6 +1,7 @@
 // Custom themes (design guide section 29) at phone, landscape and PC size: use, undo, make, save, share, import, effects.
 // Stack: any fresh server with the built frontend, e.g. (from backend/)  uv run python -m app.launcher serve --port 18400 --data-dir <tmp>
 //   CHORUS_URL=http://localhost:18400/ SHOTS=<dir> node frontend/e2e/themes.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const audit = require("./audit-fn.cjs");
 const B = process.env.CHORUS_URL ?? "http://localhost:18400/";

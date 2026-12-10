@@ -1,6 +1,7 @@
 // Beta 0.2.0 regressions (beta.25): the focus animation of the lyric window, answer numbers centred in their circles, the dictionary badge centred
 // over its icon, the Add word inputs in the app's input style, no top hamburger menu.
 // Isolated stack: backend :18201 (own data dir) and fake-lrclib.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/regressions-1.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

@@ -1,17 +1,8 @@
-import { useCallback, useState } from "react";
+import { deviceChoice } from "./useDeviceChoice";
 
-const KEY = "chorus-wait-right";
-
-const stored = (): boolean => {
-  try { return localStorage.getItem(KEY) === "1"; } catch { return false; }
-};
+const store = deviceChoice<boolean>("chorus-wait-right", (raw) => raw === "1", (v) => (v ? "1" : "0"));
 
 /** Settings > Game > Wait for the right answer (guide section 27): off by default, remembered on this device. */
 export function useWaitRight(): { on: boolean; setOn: (v: boolean) => void } {
-  const [on, set] = useState<boolean>(stored);
-  const setOn = useCallback((v: boolean) => {
-    try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* lasts for this visit only */ }
-    set(v);
-  }, []);
-  return { on, setOn };
+  return { on: store.use(), setOn: store.set };
 }

@@ -22,6 +22,10 @@ class User(Base):
     translation_language: Mapped[str] = mapped_column(String(16), default="en", server_default="en")  # what the dictionary translates into
     dictionary_mode: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")  # auto: answered words are added; manual: only the words the user picks
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # What's new and the setup guide (design guide sections 30-31), per account; the guest keeps these in the browser
+    whats_new_seen: Mapped[str | None] = mapped_column(String(64), default=None)  # the app version whose What's new was opened
+    whats_new_since: Mapped[str | None] = mapped_column(String(64), default=None)  # "<version>@<ISO time>": the first start on that version (the Settings pill's 14 days)
+    setup_done: Mapped[str | None] = mapped_column(String(64), default=None)  # the version the setup guide was finished or skipped on
     sync_updated_at: Mapped[str | None] = mapped_column(String(64), default=None)  # hybrid logical clock of the last local change that syncs (services/sync/hlc.py); None = never changed here
 
 

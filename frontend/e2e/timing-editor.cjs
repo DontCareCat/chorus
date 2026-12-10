@@ -1,6 +1,7 @@
 // The lyrics timing editor (beta 0.2.3): opens from the song menu, Set while playing, nudges, the order rule with its Undo toast, explicit Save (and the
 // "Timing edited" tag), the leave dialog, export (preview and file), plain lyrics, the keys on a PC, no sideways scroll. Phone 390, phone on its side, PC 1280.
 // Isolated stack: backend :18201 (own data dir) and fake-lrclib.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/timing-editor.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

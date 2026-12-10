@@ -3,6 +3,7 @@
 // The test stands in for the keyboard with a stub of window.visualViewport (headless Chromium has no keyboard) and checks that
 // the whole game screen (header, question, field, player) sits inside the visible area, and goes back when the keyboard closes.
 // Stack as in typing-mode.cjs:  CHORUS_URL=http://localhost:18201/ node frontend/e2e/keyboard-fit.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

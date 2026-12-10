@@ -3,6 +3,7 @@
 //   1. backend on :8000 with song id 1 = 60 s 440 Hz tone + synced lyrics, 12 lines every 5 s (uploaded via the API)
 //   2. `npx vite --port 5173` in frontend/   3. `node e2e/browser-check.cjs`
 // It samples the REAL gain and AnalyserNode output level every 20 ms.
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:5173/";
 // ENGINE=direct runs everything on the "Direct audio" path (plain <audio>, stepped fades) instead of Web Audio

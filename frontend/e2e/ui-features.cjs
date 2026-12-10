@@ -1,6 +1,7 @@
 // Real-browser checks of: seeking, difficulty levels / multi-blank prompts, cover art, song removal, folder import.
 // Needs: backend + `vite` as for browser-check.cjs (CHORUS_URL for another port), fixtures: song 1 "Band - Testlied.wav" with an
 // embedded PNG cover + synced lyrics, song 2 without cover/lyrics, and a folder tree (3 wavs: top, sub/, sub/deep/) at TREE_DIR.
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:5173/";
 const TREE = process.env.TREE_DIR;

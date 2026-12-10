@@ -54,6 +54,10 @@ def update_me(body: AccountPatch, background: BackgroundTasks, user: User = Depe
     if body.dictionary_mode is not None:
         user.dictionary_mode = body.dictionary_mode
         session.commit()
+    for field in ("whats_new_seen", "whats_new_since", "setup_done"):
+        if getattr(body, field) is not None:
+            setattr(user, field, getattr(body, field))
+            session.commit()
     if body.translation_language is not None:
         code = base_language(body.translation_language)
         if code != user.translation_language:

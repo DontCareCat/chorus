@@ -3,6 +3,7 @@
 // out, the question stays (no reveal, the blank stays open, the song waits), only the right word moves the game on; only the first pick is scored.
 // 0.3.1-beta.2: no message after a wrong pick; typing games wait too, until a retry is at least almost right (judged on the device, never sent).
 // Isolated stack: backend :18201 (own data dir).   CHORUS_URL=http://localhost:18201/ node frontend/e2e/wait-right.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

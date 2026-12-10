@@ -1,5 +1,13 @@
 # Changelog
 
+## Beta 0.5.0: What's new and a setup guide
+- **What's new**: after a full release a pop-up shows what changed, once per account (a guest: per browser; the phone app: per device). Swipe or use the arrows; Wait for the right answer can be switched right there, with an example clip per choice; Earlier updates lists older releases. For 14 days a pill at the top of Settings opens it again (also Settings > About). Betas show the pill but never open the pop-up by themselves.
+- **Setup guide** on a first visit: languages, look, how to play, online lookups (administrators), music, and a path that restores from Google Drive. Skip keeps the usual settings; run it again from Settings > About.
+- Settings > Playing: **Answer by** (Choosing or Typing), the default for new games on this device.
+- Database: migration 0020 (`users.whats_new_seen`, `whats_new_since`, `setup_done`); installs already in use never see the guide.
+- Releases: `frontend/src/whatsnew/releases.ts` holds the version and the entries, clips live in `frontend/public/whatsnew/<version>/` (`e2e/record-whatsnew.cjs`).
+- Tests: `lib/whats-new.test.ts`, `tests/test_whats_new.py`, e2e `whats-new.cjs`, `setup-guide.cjs`; older suites require `skip-setup.cjs`.
+
 ## Beta 0.3.2: typing flows, no stray punctuation, a queue in the cover's colour
 - Typing games: the right word is accepted as soon as it is typed (no Check); the field stays through the game, so the phone's keyboard no longer leaves on Enter; a tap on the missing word brings the keyboard back. With Wait for the right answer, the fourth miss reveals the word and the game goes on.
 - Punctuation never starts a line: it stays with its word or gap, and a lyric line of punctuation alone joins the line before it (new lyrics).

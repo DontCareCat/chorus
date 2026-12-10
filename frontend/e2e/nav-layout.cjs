@@ -1,5 +1,6 @@
 // Beta 0.2.2: tablets held upright get one centred group of five 96px tabs (480px at most); phones keep five columns; the queue bar keeps its sides;
 // unselected tabs are --text-2; the header starts 12px under the status bar inset.   CHORUS_URL=http://localhost:18201/ node frontend/e2e/nav-layout.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

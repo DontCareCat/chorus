@@ -1,6 +1,7 @@
 // Motion (design guide section 16): sliding thumbs, sheets with a draggable handle, the rolling phone menu, outside taps,
 // auto-scroll of the play options, plain marks, header buttons. Isolated stack: backend :18201, fake-lrclib.py not needed.
 //   CHORUS_URL=http://localhost:18201/ node frontend/e2e/motion.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

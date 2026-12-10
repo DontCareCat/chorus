@@ -9,7 +9,7 @@ const audit = () => {
   for (const el of document.querySelectorAll("body *")) {
     const cs = getComputedStyle(el);
     if (!visible(cs) || !(filled(cs) || bordered(cs))) continue;
-    if (el.matches("html, body, .shell, main, svg, svg *, input[type=range], option, mark, i, kbd, .bars, .dot, .pwbox, .cover, .cover *, img, textarea, input, select, progress, .lw-track *, .th-pv, .th-pv *, .th-sw, .th-sw *")) continue; // (the theme pictures are miniatures, not boxes of the app)
+    if (el.matches("html, body, .shell, main, svg, svg *, input[type=range], option, mark, i, kbd, .bars, .dot, .pwbox, .cover, .cover *, img, textarea, input, select, progress, .lw-track *, .th-pv, .th-pv *, .th-sw, .th-sw *, .wn, .wn-frame, .wn-frame *, .wn-seg")) continue; // (the theme pictures are miniatures, not boxes of the app; What's new is a window of side-by-side pages, with a clip that has its own button in the corner)
     const r = el.getBoundingClientRect();
     if (r.width < 60 || r.height < 24 || r.width > innerWidth - 2) continue; // tiny tags / full-page backgrounds
     if (cs.borderRadius === "0px" && !bordered(cs)) continue;
@@ -25,7 +25,7 @@ const audit = () => {
     }
     for (const c of el.querySelectorAll("button, a.btn, svg")) {
       if (el.matches(".segmented, .theme-switch, .stepper")) break; // controls inside the box
-      if (c.matches(".lookup-retry")) continue; // a bare icon button: its 44 px box has no look of its own, the icon inside is measured
+      if (c.matches(".lookup-retry, .su-act, button.srow")) continue; // a bare icon button, or a row as wide as its card: no look of its own, what is inside it is measured
       const cr = c.getBoundingClientRect(); if (!cr.width || !visible(getComputedStyle(c))) continue;
       left = Math.min(left, cr.left - r.left); right = Math.min(right, r.right - cr.right);
     }

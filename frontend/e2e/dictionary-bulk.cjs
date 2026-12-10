@@ -3,6 +3,7 @@
 // Stack: backend on its own port and data dir with the built frontend, the dictionary filled with seed-words.py:
 //   python3 frontend/e2e/seed-words.py <data-dir>/app.db 3275
 //   CHORUS_URL=http://localhost:18301/ node frontend/e2e/dictionary-bulk.cjs
+require("./skip-setup.cjs");
 const { chromium, devices } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18301/";
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) process.exitCode = 1; };

@@ -12,6 +12,9 @@ class UserOut(BaseModel):
     translation_language: str = "en"
     daily_card_limit: int = 0  # dictionary cards per day, 0 = no limit
     dictionary_mode: str = "auto"  # auto: answered words are added; manual: only the words the user picks
+    whats_new_seen: str | None = None
+    whats_new_since: str | None = None
+    setup_done: str | None = None
 
 
 class AuthState(BaseModel):

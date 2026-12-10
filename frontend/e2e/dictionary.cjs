@@ -2,6 +2,7 @@
 // with growing intervals, the translation language, pause / remove, the phone layout.
 // Stack: backend on :18201 with its own data dir and  TRANSLATE_BASE_URL / WIKTIONARY_BASE_URL -> fake-dictionary.py (:18204).
 //   CHORUS_URL=http://localhost:18201/ node frontend/e2e/dictionary.cjs
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
 const pick = async (page, trigger, text) => { // DOM clicks: Playwright's own scroll-into-view would close the dropdown (it closes on scroll)

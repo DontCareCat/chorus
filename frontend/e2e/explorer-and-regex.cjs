@@ -2,6 +2,7 @@
 // folders at once from a typed path, the include/exclude patterns, the regex library search and picking a library folder.
 //   CHORUS_URL=http://localhost:18201/ TREE_DIR=/some/empty/folder node frontend/e2e/explorer-and-regex.cjs
 // TREE_DIR is created and filled with small WAV files by this script.
+require("./skip-setup.cjs");
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
 const B = process.env.CHORUS_URL ?? "http://localhost:18201/";
