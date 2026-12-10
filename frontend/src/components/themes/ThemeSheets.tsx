@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { en } from "../../i18n/en";
+import { writeClipboardText } from "../../lib/clipboard";
 import { saveFile, shareFile } from "../../lib/save-file";
 import { encodeTheme, fileName, grade, MAX_FILE, readThemeText, themeFile, tokens } from "../../themes/theme";
 import type { ThemeData, ThemeError } from "../../themes/theme";
@@ -16,7 +17,7 @@ export function ShareSheet({ theme, fx, say, onClose }: { theme: ThemeData; fx: 
   const file = fileName(theme.name);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(code);
+      await writeClipboardText(code);
       say("ok", t.share.copied);
     } catch {
       say("error", t.share.copyFailed); // no clipboard on a plain-http address: the code below can be selected by hand

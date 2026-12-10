@@ -5,3 +5,9 @@ export async function readClipboardText(): Promise<string> {
   if (!navigator.clipboard?.readText) throw new Error("no clipboard access");
   return navigator.clipboard.readText();
 }
+
+export async function writeClipboardText(text: string): Promise<void> {
+  const native = (window as unknown as { chorusClipboard?: { write?: (text: string) => Promise<void> } }).chorusClipboard;
+  if (native?.write) return native.write(text);
+  await navigator.clipboard.writeText(text);
+}
