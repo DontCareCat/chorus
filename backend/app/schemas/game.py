@@ -29,6 +29,7 @@ class QuestionOut(BaseModel):
     question_text: str
     text: str | None  # full original line; revealed only after the question is answered
     word: str | None = None  # the asked word; revealed only after the question is answered
+    check: str | None = None  # typing mode: fingerprint of the word (matching.word_check)
     options: list[OptionOut]
     answer: AnswerOut | None
 

@@ -8,6 +8,7 @@ import type { Level } from "./LevelIcon";
 import { Select } from "./Select";
 import { Sheet } from "./Sheet";
 import type { SheetApi } from "./Sheet";
+import { useCoverTint } from "../hooks/useCoverTint";
 import { useQueue } from "../hooks/useQueue";
 import { useReorder } from "../hooks/useReorder";
 import { useSwipe } from "../hooks/useSwipe";
@@ -51,6 +52,7 @@ export function QueuePanel({ songs, games, phone, onClose, onSkip, onPlay }: Pro
   }, [menu]);
   const [undo, setUndo] = useState<{ label: string; prev: Q.QueueState } | null>(null);
   const remember = (label: string, next: Q.QueueState) => { setUndo({ label, prev: q }); store.set(next); };
+  const tint = useCoverTint(waiting[0] ? byId.get(waiting[0].songId) : undefined);
   const resolved = (i: QueueItem): Level => queueLevel(games, q.run, i.mode);
 
   const menuPanel = menu && (
@@ -115,7 +117,7 @@ export function QueuePanel({ songs, games, phone, onClose, onSkip, onPlay }: Pro
         {undo && <div className="toast" role="status"><span>{undo.label}</span><button type="button" className="btn quiet small" onClick={() => { store.set(undo.prev); setUndo(null); }}>{en.queue.undo}</button></div>}
     </div>
   );
-  return <Dialog title={en.queue.title} onClose={onClose}>{body}</Dialog>;
+  return <Dialog title={en.queue.title} onClose={onClose} className={tint.className.trim()} style={tint.style}>{body}</Dialog>;
 }
 
 function QueueRow({ item, song, phone, orderable, resolved, onLevel, onRemove, onTop, onPlay }: { onPlay?: () => void; item: QueueItem; song: SongDto | undefined; phone: boolean; orderable: boolean; resolved: Level; onLevel: (l: QueueLevel) => void; onRemove: () => void; onTop: () => void }) {

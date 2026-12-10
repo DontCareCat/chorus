@@ -5,6 +5,7 @@ import { Marquee } from "./Marquee";
 import { PlayButton } from "./PlayButton";
 import { QueueDialog } from "./QueueDialog";
 import { useAsync } from "../hooks/useAsync";
+import { useCoverTint } from "../hooks/useCoverTint";
 import { useExitTransition } from "../hooks/useExitTransition";
 import { useQueue } from "../hooks/useQueue";
 import { useSwipe } from "../hooks/useSwipe";
@@ -33,6 +34,7 @@ export function QueueBar({ phone }: { phone: boolean }) {
   const next = Q.next(q);
   const nextSong = next ? byId.get(next.songId) : undefined;
   const done = Q.finished(q);
+  const tint = useCoverTint(nextSong);
   useEffect(() => { if (next && songs.data && !nextSong) songs.reload(); }, [next?.songId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const close = () => setListOpen(false); window.addEventListener("hashchange", close); return () => window.removeEventListener("hashchange", close); }, []);
   useEffect(() => { setError(null); }, [q.cursor]);
@@ -64,7 +66,7 @@ export function QueueBar({ phone }: { phone: boolean }) {
   };
   return (
     <>
-      <div className="queue-bar" ref={el} data-state={bar.state} data-done={done} role="region" aria-label={en.queue.bar}>
+      <div className={`queue-bar${tint.className}`} style={tint.style} ref={el} data-state={bar.state} data-done={done} role="region" aria-label={en.queue.bar}>
         <div className="queue-bar-row" onClick={phone ? (e) => { if (!(e.target as HTMLElement).closest("button")) setListOpen(true); } : undefined}>
         {phone ? (
           // the songs before and after sit beside the one in view, so a swipe slides them in (the face is `data-swipe-face`: only it moves, not the Play button)

@@ -67,7 +67,9 @@ describe("typing question", () => {
     const results = new Map<number, QuestionResult>([[1, { selectedOptionId: 0, typed: "hous", correct: false, match: "partial", word: "Haus" }]]);
     render(<Question {...base} results={results} onSubmit={vi.fn()} />);
     const field = screen.getByLabelText("Your answer") as HTMLTextAreaElement;
-    expect(field.disabled).toBe(true);
+    expect(field.disabled).toBe(false); // disabled or read-only would take the phone's keyboard away
+    expect(field.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.change(field, { target: { value: "housxx" } });
     expect(field.value).toBe("hous");
     expect(screen.getAllByText("Almost: Haus").length).toBeGreaterThan(0);
     expect(document.querySelector(".typing")?.getAttribute("data-state")).toBe("partial");

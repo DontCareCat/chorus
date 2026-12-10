@@ -45,7 +45,7 @@ const same = (a, b, tol = 0.6) => a.length === b.length && a.every((x, i) => x.l
     const g = await api("POST", "games", { song_id: s.id, difficulty: "hard", mode: "choice" });
     await pg.goto(B + `#/games/${g.public_id}`); await pg.waitForSelector(".lyric-window .lw-blank"); await pg.waitForTimeout(600);
     // all lines the same size, so only the answer can change a line
-    await pg.addStyleTag({ content: ".lw-line[data-d] { font-size: 17px !important; font-weight: 400 !important; letter-spacing: normal !important; padding: 5px 6px !important; } .lw-line, .lw-line time { transition: none !important; }" });
+    await pg.addStyleTag({ content: ".lw-line[data-d] { font-size: 17px !important; font-weight: 400 !important; letter-spacing: normal !important; padding: 5px 6px !important; } .lw-line, .lw-line time { transition: none !important; } .lw-text { transform: none !important; transition: none !important; }" });
     const sizes = await pg.$$eval(".lw-blank", (e) => e.map((x) => Math.round(x.getBoundingClientRect().width)));
     const widest = await pg.$$eval(".lw-blank", (els) => els.slice(0, 6).map((e) => { const w = Math.max(...[...e.querySelectorAll(".slot-size")].map((x) => x.getBoundingClientRect().width)); return [Math.round(e.getBoundingClientRect().width), Math.round(w)]; }));
     ok(widest.every(([box, w]) => Math.abs(box - w) <= 1 || w < box), `an empty blank is as wide as its widest option (or the minimum): ${JSON.stringify(widest)}`);

@@ -14,6 +14,25 @@ _REPEAT = re.compile(r"\(\s*(?:x\s*\d+|\d+\s*x)\s*\)", re.IGNORECASE)
 _SPEAKER = re.compile(r"^[A-Z][A-Z .'-]{1,20}:\s+")
 
 
+def _has_word(text: str) -> bool:
+    return any(c.isalnum() for c in text)
+
+
+def _merge_marks(entries: list[tuple[float | None, str]]) -> list[tuple[float | None, str]]:
+    """A line of punctuation alone ("...", "?!") joins the line before it: every line holds at least one word.
+    Its entry stays, empty, so it still ends that line like a gap marker. Before the first word it is dropped."""
+    out = list(entries)
+    last: int | None = None
+    for i, (start, text) in enumerate(out):
+        if _has_word(text):
+            last = i
+        elif text:
+            if last is not None:
+                out[last] = (out[last][0], f"{out[last][1]} {text}")
+            out[i] = (start, "")
+    return out
+
+
 @dataclass
 class LineDraft:
     start: float | None
@@ -39,7 +58,7 @@ def clean_text(text: str) -> str:
 
 def normalize(raw: RawLyrics, duration: float) -> NormalizedLyrics:
     warnings: list[str] = []
-    entries = [(l.start, clean_text(l.text)) for l in raw.lines]
+    entries = _merge_marks([(l.start, clean_text(l.text)) for l in raw.lines])
 
     if not raw.is_synced:
         lines = [LineDraft(None, None, t) for _, t in entries if t]

@@ -1,5 +1,13 @@
 # Changelog
 
+## Beta 0.3.2: typing flows, no stray punctuation, a queue in the cover's colour
+- Typing games: the right word is accepted as soon as it is typed (no Check); the field stays through the game, so the phone's keyboard no longer leaves on Enter; a tap on the missing word brings the keyboard back. With Wait for the right answer, the fourth miss reveals the word and the game goes on.
+- Punctuation never starts a line: it stays with its word or gap, and a lyric line of punctuation alone joins the line before it (new lyrics).
+- The selection bar sits above the list, so the first row can be picked.
+- The queue bar and queue list take the colour of the next song's cover; the bar's yellow outline is gone.
+- API: typing questions carry `check`, a fingerprint of the asked word.
+- Tests: `game/glue.test.ts`, `lib/cover-tint.test.ts`, `tests/test_lrc_normalizer_marks.py`, e2e `fixes-032.cjs`.
+
 ## Beta 0.3.1 follow-up (0.3.1-beta.2): the question line is big again, the sung line has the yellow bar, typing waits too
 - Lyric window: the question's line is drawn at full size (phone 17, tablet 20, else 18 px) and every other line is the same layout scaled to 82% (a transform on `.lw-text`, origin on the first baseline), so the question line never rewraps or moves anything when it becomes or stops being the question, and smaller lines leave room on the right. One 320 ms compositor-only transition.
 - The line being sung has a pale yellow bar on its left and a brighter timecode (no grey band); the question line has no bar.

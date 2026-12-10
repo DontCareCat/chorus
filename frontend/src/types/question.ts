@@ -12,6 +12,7 @@ export interface QuizQuestion {
   questionText: string;
   text: string | null;
   word: string | null;
+  check?: string | null; // typing mode: fingerprint of the word
   options: OptionDto[];
   answer: AnswerDto | null;
 }

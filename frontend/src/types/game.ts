@@ -29,6 +29,7 @@ export interface QuestionDto {
   question_text: string;
   text: string | null;
   word?: string | null; // the asked word, revealed once answered
+  check?: string | null; // typing mode: fingerprint of the word (matching.ts wordCheck)
   options: OptionDto[];
   answer: AnswerDto | null;
 }

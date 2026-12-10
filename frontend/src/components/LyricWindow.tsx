@@ -1,7 +1,10 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { centerOffset, needsWeightLock, timecode, wordSpans } from "../game/lyric-window";
 import type { WindowLine } from "../game/lyric-window";
 import { en } from "../i18n/en";
+import { glueGroups, markKind, splitSpaces, tieMarks } from "../game/glue";
+import type { AtomKind } from "../game/glue";
 import { followInSync } from "../lib/smooth-scroll";
 import { preloadLyricFonts } from "../lib/fonts";
 import { Slot } from "./Slot";
@@ -57,37 +60,40 @@ export function Mark({ state }: { state: string }) {
 
 /** One line of the window. Memoised: after an answer only the changed lines (and the ones whose distance from the current line changed) are redrawn. */
 const LyricLine = memo(function LyricLine({ line: l, d, synced, playing, follow, flash, onFocus, onWord }: { line: WindowLine; d: number; synced: boolean; playing: boolean; follow: boolean; flash: boolean; onFocus: (questionId: number) => void; onWord?: (hit: WordHit) => void }) {
-  /** The words of a piece of the line; a tap opens the word card and is not the line's own click (which would only move the question).
-   *  A word in letters Inconsolata does not have (Cyrillic, Greek...) is drawn in a fallback font whose widths change with the weight: it
-   *  keeps the width of its bold form (an invisible copy), so the line does not reflow while the weight animates (guide section 16). */
-  const words = (text: string) => {
-    if (!onWord && !needsWeightLock(text)) return text;
-    return wordSpans(text).map((w, i) => {
-      if (!w.word) return w.text;
-      const node = onWord
-        ? <span className="lw-tap" data-word onClick={(e) => { e.stopPropagation(); onWord({ word: w.text, line: l.text, rect: e.currentTarget.getBoundingClientRect() }); }}>{w.text}</span>
-        : w.text;
-      return needsWeightLock(w.text)
-        ? <span key={i} className="wlock"><span className="wlock-size" aria-hidden="true">{w.text}</span><span>{node}</span></span>
-        : <Fragment key={i}>{node}</Fragment>;
-    });
+  const wordNode = (word: string): ReactNode => {
+    const node = onWord
+      ? <span className="lw-tap" data-word onClick={(e) => { e.stopPropagation(); onWord({ word, line: l.text, rect: e.currentTarget.getBoundingClientRect() }); }}>{word}</span>
+      : word;
+    return needsWeightLock(word) ? <span className="wlock"><span className="wlock-size" aria-hidden="true">{word}</span><span>{node}</span></span> : node;
   };
+  const wordNodes = (text: string) => wordSpans(text).map((w, i) => <Fragment key={i}>{w.word ? wordNode(w.text) : w.text}</Fragment>);
+  /** The pieces of the line: the words (a tap opens the word card and is not the line's own click, which would only move the question),
+   *  the marks and spaces between them, and the missing words' slots. A word in letters Inconsolata does not have (Cyrillic, Greek...) is
+   *  drawn in a fallback font whose widths change with the weight: it keeps the width of its bold form (an invisible copy), so the line does
+   *  not reflow while the weight animates (guide section 16). Punctuation is held to the slot or word it belongs to (game/glue.ts). */
+  const atoms: { kind: AtomKind; text?: string; node: ReactNode }[] = [];
+  l.parts.forEach((p, k) => {
+    if (p.kind === "blank") {
+      atoms.push({ kind: "box", node: <Slot key={k} className="lw-blank" sizes={p.sizes} data-focus={p.focused} data-flash={flash && p.focused} aria-label="blank" /> });
+    } else if (p.kind === "word") {
+      atoms.push({ kind: "box", node: (
+        <Slot key={k} className="lw-word" sizes={p.sizes} data-state={p.state} data-focus={p.focused}>
+          {wordNodes(p.word)}
+          <span className="sr-only"> ({MARKS[p.state]?.label})</span>
+        </Slot>
+      ) });
+    } else {
+      wordSpans(tieMarks(p.text)).forEach((w, i) => {
+        if (w.word) atoms.push({ kind: needsWeightLock(w.text) ? "box" : "word", text: w.text, node: <Fragment key={`${k}.${i}`}>{wordNode(w.text)}</Fragment> });
+        else splitSpaces(w.text).forEach((t, j) => atoms.push({ kind: markKind(t), text: t, node: <Fragment key={`${k}.${i}.${j}`}>{t}</Fragment> }));
+      });
+    }
+  });
   const body = (
     <>
       <time>{synced ? timecode(l.startTime) : ""}</time>
       <span className="lw-text">
-        {l.parts.map((p, k) =>
-          p.kind === "text" ? (
-            <span key={k}>{words(p.text)}</span>
-          ) : p.kind === "blank" ? (
-            <Slot key={k} className="lw-blank" sizes={p.sizes} data-focus={p.focused} data-flash={flash && p.focused} aria-label="blank" />
-          ) : (
-            <Slot key={k} className="lw-word" sizes={p.sizes} data-state={p.state} data-focus={p.focused}>
-              {words(p.word)}
-              <span className="sr-only"> ({MARKS[p.state]?.label})</span>
-            </Slot>
-          ),
-        )}
+        {glueGroups(atoms).map((g) => (g.length === 1 ? atoms[g[0]!]!.node : <span key={g[0]} className="glue">{g.map((i) => atoms[i]!.node)}</span>))}
       </span>
     </>
   );

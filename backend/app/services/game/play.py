@@ -11,7 +11,7 @@ from app.schemas.game import (
 )
 from app.services.game import scoring
 from app.services.game.generator import GENERATOR_VERSION, ensure_questions, question_difficulty
-from app.services.game.matching import judge
+from app.services.game.matching import judge, word_check
 from app.services.library.tags import read_sample_rate
 from app.services.lyrics import timing
 from app.services.settings import load_settings
@@ -71,6 +71,7 @@ def game_out(session: Session, game: Game) -> GameOut:
             id=q.id, line_id=q.lyric_line_id, blank_index=q.blank_index, sequence=i, audio_start=spans[q.lyric_line_id][0], audio_end=spans[q.lyric_line_id][1],
             recovery_start=recovery[q.lyric_line_id],
             question_text=q.sentence, text=lines[q.lyric_line_id].text if a else None, word=q.missing_word if a else None,
+            check=word_check(q.missing_word) if game.mode == "typing" else None,
             options=[OptionOut(id=o.id, text=o.text) for o in q.options],
             answer=AnswerOut(selected_option_id=a.selected_option_id, correct=a.is_correct, correct_option_id=correct,
                              answered_at=a.answered_at, typed_text=a.typed_text, match=a.match,

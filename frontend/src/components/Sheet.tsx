@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
+import type { ReactNode, CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { reducedMotion } from "../hooks/useExitTransition";
 import { en } from "../i18n/en";
 import { holdDialogOpen } from "../lib/dialog-open";
@@ -28,6 +28,7 @@ interface Props {
   /** The id of the text that explains the dialog, read out after its title. */
   describedBy?: string;
   children: ReactNode;
+  style?: CSSProperties;
 }
 
 /**
@@ -35,7 +36,7 @@ interface Props {
  * backdrop or on the handle, and follows the finger when the handle is held and dragged (past 30% of its height, or a flick,
  * it rolls away; otherwise it springs back). Nothing underneath is activated by the tap that closes it.
  */
-export const Sheet = forwardRef<SheetApi, Props>(function Sheet({ onClose, label, className, describedBy, children }, api) {
+export const Sheet = forwardRef<SheetApi, Props>(function Sheet({ onClose, label, className, describedBy, children, style }, api) {
   const [state, setState] = useState<"enter" | "open" | "closing">("enter");
   const panel = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; t: number; last: number; lastT: number; speed: number; moved: boolean } | null>(null);
@@ -96,7 +97,7 @@ export const Sheet = forwardRef<SheetApi, Props>(function Sheet({ onClose, label
 
   return (
     <div className="sheet-scrim" data-state={state} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={`sheet${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-label={label} aria-describedby={describedBy} ref={panel} data-state={state}>
+      <div className={`sheet${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-label={label} aria-describedby={describedBy} ref={panel} data-state={state} style={style}>
         <button
           type="button" className="grab" aria-label={en.dialog.close}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; panel.current?.removeAttribute("data-dragging"); if (panel.current) panel.current.style.transform = ""; }}

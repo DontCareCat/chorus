@@ -16,6 +16,13 @@ export function normalize(text: string): string {
   return casefold(out);
 }
 
+/** Fingerprint of a word as typing compares it (FNV-1a over the normalised letters), matching the backend's word_check. */
+export function wordCheck(word: string): string {
+  let h = 0x811c9dc5;
+  for (const c of normalize(word)) h = Math.imul(h ^ c.codePointAt(0)!, 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+
 /** Optimal string alignment distance: insertions, deletions, substitutions and swapped neighbours cost 1. */
 export function editDistance(a: string, b: string): number {
   const x = Array.from(a);

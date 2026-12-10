@@ -17,6 +17,7 @@ export function buildQuiz(game: GameDto): QuizQuestion[] {
       questionText: q.question_text,
       text: q.text,
       word: q.word ?? null,
+      check: q.check ?? null,
       options: q.options,
       answer: q.answer,
     }))

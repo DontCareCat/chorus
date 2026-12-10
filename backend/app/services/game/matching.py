@@ -19,6 +19,15 @@ def normalize(text: str) -> str:
     return "".join(letters).casefold()
 
 
+def word_check(word: str) -> str:
+    """A fingerprint of the word as typing compares it (FNV-1a), so the browser can tell that what is being typed is right and accept it
+    without a button. It is not a secret: the word is already one of the question's options."""
+    h = 0x811C9DC5
+    for c in normalize(word):
+        h = ((h ^ ord(c)) * 0x01000193) & 0xFFFFFFFF
+    return f"{h:08x}"
+
+
 def edit_distance(a: str, b: str) -> int:
     """Optimal string alignment distance: insertions, deletions, substitutions and swapped neighbours cost 1."""
     prev2: list[int] = []

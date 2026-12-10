@@ -62,12 +62,23 @@ export function GamePage({ publicId }: { publicId: string }) {
   return <GameScreen game={game.data} />;
 }
 
+/** Typing mode: a tap on the missing word brings the keyboard (back). Must run inside the tap. A focused field whose keyboard was dismissed
+ *  is blurred first: focusing a focused field does not open the keyboard again. */
+function focusTyping(keyboardUp: boolean): void {
+  const field = document.querySelector<HTMLTextAreaElement>(".typing textarea");
+  if (!field) return;
+  if (!keyboardUp && document.activeElement === field) field.blur();
+  field.focus({ preventScroll: true });
+}
+
 function GameScreen({ game }: { game: GameDto }) {
   const waitRight = useWaitRight().on;
   const g = useGame(game, { waitRight });
   const layout = useLayout();
   const { focus: lyricFocus } = useLyricFocus();
   const arrangement = useGameArrangement(true);
+  const arrangementRef = useRef(arrangement);
+  arrangementRef.current = arrangement;
   // The <audio> element lives in <body>, outside React's tree: when a queue moves on with a fade between songs it keeps playing (and fading
   // out) after this page has gone, and a browser pauses an element that is removed from the page.
   const [audioEl] = useState(() => { const a = document.createElement("audio"); a.preload = "auto"; return a; });
@@ -179,6 +190,10 @@ function GameScreen({ game }: { game: GameDto }) {
     };
   }, [audioEl, game.song_id, youtubeId]);
 
+  useEffect(() => { // the last word is in: the keyboard makes room for the result
+    if (g.finished && game.mode === "typing") (document.activeElement as HTMLElement | null)?.blur();
+  }, [g.finished, game.mode]);
+
   // When the game is finished, say where it ranks on this song.
   const [rank, setRank] = useState<number | null>(null);
   useEffect(() => {
@@ -230,6 +245,7 @@ function GameScreen({ game }: { game: GameDto }) {
 
   /** Choosing a line from the lyric sheet (far below the question) also brings its question into view. */
   const focusFromSheet = useCallback((id: number) => {
+    if (game.mode === "typing") focusTyping(arrangementRef.current.keyboard);
     setManualFocus(id);
     setAhead(false); // the reader chose this line: the window stays where it is
     requestAnimationFrame(() =>
@@ -238,7 +254,7 @@ function GameScreen({ game }: { game: GameDto }) {
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       }),
     );
-  }, []);
+  }, [game.mode]);
 
   const answer = useCallback(
     (q: (typeof g.quiz)[number], given: Answer) => {
@@ -419,7 +435,7 @@ function GameScreen({ game }: { game: GameDto }) {
   const errorToast = phone && stateText && errorSeen !== stateText ? { kind: "error" as const, text: stateText } : null; // a playback error stays until dismissed
   const questionBlock = focusedQ ? (
     <Question
-      key={focusedQ.id}
+      key={game.mode === "typing" ? "typing" : focusedQ.id} // typing: the same field from question to question, so the keyboard stays
       question={focusedQ}
       siblings={siblings}
       results={g.results}
@@ -484,7 +500,11 @@ function GameScreen({ game }: { game: GameDto }) {
   const stage = youtubeId ? <div className="yt-stage" data-testid="yt-stage"><div className="yt-player" ref={ytHost} /></div> : null;
 
   return (
-    <div className="game" data-layout={layout} data-game={arrangement.columns ? "two" : "one"} data-short={arrangement.short || undefined} data-land={arrangement.land || undefined} data-kb={arrangement.keyboard || undefined} data-kbmode={kbMode || undefined} data-yt={youtubeId ? "" : undefined}>
+    <div className="game" data-layout={layout} data-game={arrangement.columns ? "two" : "one"} data-short={arrangement.short || undefined} data-land={arrangement.land || undefined} data-kb={arrangement.keyboard || undefined} data-kbmode={kbMode || undefined} data-yt={youtubeId ? "" : undefined}
+      // typing: pressing a lyric line or a missing word must not take the focus from the field (the keyboard would leave and come back)
+      onMouseDown={game.mode === "typing" ? (e) => { if ((e.target as HTMLElement).closest(".lw-line, .prompt .blank")) e.preventDefault(); } : undefined}
+      onClick={game.mode === "typing" ? (e) => { if ((e.target as HTMLElement).closest(".prompt .blank")) focusTyping(arrangementRef.current.keyboard); } : undefined}
+    >
       <div className="game-bar wrap">
         <a className="back" href={paths.library()} aria-label={en.game.backToLibrary} title={en.game.backToLibrary}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>

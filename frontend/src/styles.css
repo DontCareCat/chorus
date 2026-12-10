@@ -361,6 +361,7 @@ button.tag { cursor: pointer; font-family: inherit; }
 .prompt { height: 7.6rem; overflow: hidden; margin-top: 8px; font-weight: 800; font-size: clamp(26px, 4.6vw, 48px); line-height: 1.12; letter-spacing: -0.03em; display: block; }
 /* a missing word's place (components/Slot.tsx): one grid cell holding every text it may show, so it is as wide as the widest answer option and keeps that width when answered */
 .slot { display: inline-grid; vertical-align: baseline; min-width: 3.2ch; max-width: 100%; white-space: nowrap; text-align: center; }
+.glue { white-space: nowrap; }
 .slot > * { grid-area: 1 / 1; }
 .slot-size { visibility: hidden; }
 .slot-fill { min-width: 0; }
@@ -1069,7 +1070,6 @@ nav.library-tabs { --thumb-bg: var(--text); gap: 4px; padding: 4px; border-radiu
 .ib:disabled { opacity: 0.5; }
 .queue-bar { display: flex; align-items: center; gap: 14px; min-height: 60px; margin: 0 auto 14px; padding: 8px 14px; max-width: var(--page-max, 1040px); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 8px 24px oklch(0 0 0 / 0.12); animation: queueIn 220ms var(--ease-out); }
 .queue-bar[data-state="closing"] { animation: queueOut 220ms var(--ease-standard) forwards; }
-.queue-bar[data-done="false"] { border-color: var(--fill); }
 @keyframes queueIn { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes queueOut { to { opacity: 0; transform: translateY(-8px); } }
 .queue-bar .cover, .queue-bar .cover-ph { width: 44px; height: 44px; flex: none; border-radius: 8px; }
@@ -1641,12 +1641,12 @@ button.queue-bar-face { cursor: pointer; }
 [data-layout="phone"] .ls-window { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; padding: 56px 20px 24px; }
 @media (prefers-reduced-motion: reduce) { .ls-spin { animation: none; } }
 
-/* the selection bar floats over the rows (guide section 24): a zero-height sticky anchor hangs it at the top of the list, so the rows never move */
-.select-anchor { position: sticky; top: 8px; z-index: 5; height: 0; margin: 0; }
-.select-anchor .select-bar { position: absolute; left: calc(-1 * var(--row-pad)); right: calc(-1 * var(--row-pad)); top: 0; margin: 0; border: 1px solid var(--line-strong); box-shadow: 0 8px 24px oklch(0 0 0 / 0.12); animation: select-in 160ms var(--ease-out); }
+/* the selection bar floats (guide section 24): a zero-height sticky anchor at the top of the list holds it just ABOVE the rows, so the rows never move
+   and the first one is never under it; scrolled further, it stays at the top of the screen */
+.select-anchor { --select-h: 66px; position: sticky; top: calc(8px + var(--select-h)); z-index: 5; height: 0; margin: 0; }
+.select-anchor .select-bar { position: absolute; left: calc(-1 * var(--row-pad)); right: calc(-1 * var(--row-pad)); top: auto; bottom: 4px; margin: 0; border: 1px solid var(--line-strong); box-shadow: 0 8px 24px oklch(0 0 0 / 0.12); animation: select-in 160ms var(--ease-out); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .select-anchor .select-bar { box-shadow: 0 8px 24px oklch(0 0 0 / 0.28); } }
 :root[data-theme="dark"] .select-anchor .select-bar { box-shadow: 0 8px 24px oklch(0 0 0 / 0.28); }
-[data-layout="phone"] .select-anchor .select-bar { top: 0; }
 @keyframes select-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .select-anchor .select-bar { animation: none; } }
 .level-stars, .rec-stars { flex: none; }
@@ -1926,3 +1926,11 @@ button.queue-bar-face { cursor: pointer; }
 [data-layout="phone"] .pw-body .pwfield { max-width: none; }
 [data-layout="phone"] .srow[data-kind="password"] .btn { height: 44px; }
 .srow small b.reason { font-weight: 600; color: var(--text-2); }
+
+/* the queue bar and the queue list take the colour of the next song's cover (guide section 19): its hue and chroma, at the theme's own lightness */
+.tinted { --tint-l: 0.915; --tint-cmax: 0.065; --surface: oklch(var(--tint-l) min(var(--cover-c), var(--tint-cmax)) var(--cover-h)); --surface-2: color-mix(in oklch, var(--surface), var(--text) 8%); --text-2: color-mix(in oklch, var(--text) 82%, var(--surface)); }
+[data-theme="dark"] .tinted { --tint-l: 0.31; --tint-cmax: 0.085; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .tinted { --tint-l: 0.31; --tint-cmax: 0.085; } }
+.queue-bar.tinted { background: var(--surface); border-color: transparent; }
+.queue-bar.tinted .queue-bar-row { background: var(--surface); transition: background-color 0.3s var(--ease-standard); }
+.tool-dialog.tinted, .sheet.tinted, .sheet.tinted .grab { background: var(--surface); }

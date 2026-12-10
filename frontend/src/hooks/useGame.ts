@@ -11,6 +11,9 @@ import type { QuizQuestion } from "../types/question";
 
 export type { QuestionResult } from "../game/results";
 
+/** Typing with Wait for the right answer: after this many misses the word is shown and the game moves on (guide section 27). */
+export const TYPING_TRIES = 4;
+
 export interface Standing {
   points: number;
   streak: number;
@@ -70,6 +73,7 @@ export function useGame(game: GameDto, opts: { waitRight?: boolean } = {}): UseG
   const [found, setFound] = useState<ReadonlySet<number>>(new Set());
   const [tries, setTries] = useState<ReadonlyMap<number, readonly number[]>>(new Map());
   const sent = useRef(0);
+  const misses = useRef(new Map<number, number>()); // typing, waiting: wrong words given for a question, the first one included
   const applied = useRef(0);
 
   const results = useMemo(() => {
@@ -119,7 +123,10 @@ export function useGame(game: GameDto, opts: { waitRight?: boolean } = {}): UseG
         const r = confirmed.get(questionId);
         if (!r || isHit(r)) return;
         if ("text" in given) {
-          if (judge(given.text, r.word ?? "") !== "none") {
+          const n = (misses.current.get(questionId) ?? 1) + 1;
+          const hit = judge(given.text, r.word ?? "") !== "none";
+          if (!hit) misses.current.set(questionId, n);
+          if (hit || n >= TYPING_TRIES) { // out of tries: the word is revealed (it counts as the wrong first answer) and the game goes on
             setFound((f) => new Set(f).add(questionId));
             onLocal();
           } else onMissed?.();

@@ -1,6 +1,9 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { noAutofill } from "../lib/noAutofill";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { glueGroups, markKind, splitSpaces, tieMarks } from "../game/glue";
+import type { AtomKind } from "../game/glue";
+import { wordCheck } from "../game/matching";
 import { buildPrompt } from "../game/prompt";
 import { useFitText } from "../hooks/useFitText";
 import { useFitLine } from "../hooks/useFitLine";
@@ -55,6 +58,36 @@ export const Question = memo(function Question({ question: q, siblings, results,
   const parts = buildPrompt(q, siblings, (s) => rightWord(s, results.get(s.id)));
   const blanksInLine = siblings.length;
   const promptRef = useFitText<HTMLHeadingElement>(JSON.stringify([q.id, state, wrongWord, shown?.word, parts]));
+  // the sentence's pieces, with punctuation held to its gap so a line never starts with it (game/glue.ts)
+  const atoms: { kind: AtomKind; text?: string; node: ReactNode }[] = [];
+  parts.forEach((p, i) => {
+    if (p.kind === "text") {
+      splitSpaces(tieMarks(p.text)).forEach((t, j) => {
+        // a word that touches the gap stays plain text; only its edge marks are glued
+        t.split(/([\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*)/u).filter(Boolean).forEach((piece, n) => {
+          const kind = markKind(piece) === "space" ? "space" : /[\p{L}\p{N}]/u.test(piece) ? "word" : "mark";
+          atoms.push({ kind, text: piece, node: <Fragment key={`${i}.${j}.${n}`}>{piece}</Fragment> });
+        });
+      });
+      return;
+    }
+    const owner = siblings.find((s) => s.blankIndex === p.index) ?? q;
+    if (p.state === "active") {
+      const word = state === "wrong" && !typing ? wrongWord : judged?.word;
+      atoms.push({ kind: "box", node: (
+        <Slot key={i} className="blank" sizes={slotTexts(q.options, word)} data-state={state} data-active="true">
+          {word ?? " "}
+        </Slot>
+      ) });
+    } else {
+      atoms.push({ kind: "box", node: (
+        <Slot key={i} className="blank" sizes={slotTexts(owner.options, p.state === "filled" ? p.word : undefined)} data-state={p.state === "filled" ? "filled" : "sibling"}>
+          {p.state === "filled" ? p.word : " "}
+        </Slot>
+      ) });
+    }
+  });
+  const glued = glueGroups(atoms);
   const reveal = shown?.ok === true ? en.game.correct : shown?.match === "partial" ? en.game.almost(shown.word) : shown?.ok === false ? en.game.wrong(shown.word) : "";
 
   return (
@@ -68,29 +101,13 @@ export const Question = memo(function Question({ question: q, siblings, results,
             </p>
           </div>
           <h2 className="prompt" id="prompt" ref={promptRef}>
-            {parts.map((p, i) => {
-              if (p.kind === "text") return <span key={i}>{p.text}</span>;
-              const owner = siblings.find((s) => s.blankIndex === p.index) ?? q;
-              if (p.state === "active") {
-                const word = state === "wrong" && !typing ? wrongWord : judged?.word;
-                return (
-                  <Slot key={i} className="blank" sizes={slotTexts(q.options, word)} data-state={state} data-active="true">
-                    {word ?? " "}
-                  </Slot>
-                );
-              }
-              return (
-                <Slot key={i} className="blank" sizes={slotTexts(owner.options, p.state === "filled" ? p.word : undefined)} data-state={p.state === "filled" ? "filled" : "sibling"}>
-                  {p.state === "filled" ? p.word : " "}
-                </Slot>
-              );
-            })}
+            {glued.map((g) => (g.length === 1 ? atoms[g[0]!]!.node : <span key={g[0]} className="glue">{g.map((i) => atoms[i]!.node)}</span>))}
           </h2>
           <p className="reveal" data-ok={shown?.match === "partial" ? "partial" : shown?.ok} aria-live="polite">{reveal}</p>
         </>
       )}
       {typing ? (
-        <TypedAnswer key={q.id} result={result} state={state} reveal={answersOnly ? reveal : ""} missed={missed} onSubmit={(t) => onSubmit?.(t)} />
+        <TypedAnswer id={q.id} check={q.check ?? null} result={result} state={state} reveal={answersOnly ? reveal : ""} missed={missed} onSubmit={(t) => onSubmit?.(t)} />
       ) : (
         <ul className="options" aria-label="Answers">
           {q.options.map((o, i) => {
@@ -115,29 +132,36 @@ export const Question = memo(function Question({ question: q, siblings, results,
 });
 
 /**
- * The typing mode's answer box: one field and a Check button; Enter submits. It takes the focus for each new question. With Wait for the
- * right answer a wrong word unlocks it again (`result` goes away): it shakes and its text is selected, to be typed over.
+ * The typing mode's answer box: one field and a Check button; Enter submits, and a word that is right submits by itself. The field is the same
+ * element for the whole game and is never disabled or read-only, either of which would make the phone's keyboard leave: while an answer stands
+ * in it, typing is simply ignored. With Wait for the right answer a wrong word unlocks it again (`result` goes away): it shakes and its text
+ * is selected, to be typed over.
  */
-function TypedAnswer({ result, state, reveal, missed, onSubmit }: { result: QuestionResult | undefined; state: string; reveal: string; missed: boolean; onSubmit: (text: string) => void }) {
-  const [text, setText] = useState("");
+function TypedAnswer({ id, check, result, state, reveal, missed, onSubmit }: { id: number; check: string | null; result: QuestionResult | undefined; state: string; reveal: string; missed: boolean; onSubmit: (text: string) => void }) {
+  const [draft, setDraft] = useState({ id, text: "" });
+  const text = draft.id === id ? draft.text : "";
   const input = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (!result) input.current?.focus({ preventScroll: true }); }, [result]); // (the browser must not scroll the page to the field: the screen is fitted instead)
+  useEffect(() => { if (!result) input.current?.focus({ preventScroll: true }); }, [id, result]); // (the browser must not scroll the page to the field: the screen is fitted instead)
   useEffect(() => { if (missed && !result) input.current?.select(); }, [missed, result]);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!result && text.trim()) onSubmit(text.trim());
+  const send = (value: string) => { if (!result && value.trim()) onSubmit(value.trim()); };
+  const type = (raw: string) => {
+    if (result) return;
+    const value = raw.replace(/[\r\n]+/g, "");
+    setDraft({ id, text: value });
+    if (check && wordCheck(value) === check) send(value); // the right word needs no button
   };
   return (
-    <form className="typing" data-state={state} data-flash={missed && !result} onSubmit={submit} autoComplete="off">
+    <form className="typing" autoComplete="off" data-state={state} data-flash={missed && !result} onSubmit={(e: FormEvent) => { e.preventDefault(); send(text); }}>
       {/* a one-row textarea, not an input: Android keyboards offer their "Autofill with Google" strip (passwords, cards,
           addresses) above every <input type="text"> and ignore autocomplete="off", but not above a textarea */}
       <textarea
-        ref={input} rows={1} wrap="off" value={result ? (result.typed ?? "") : text} onChange={(e) => setText(e.target.value.replace(/[\r\n]+/g, ""))} disabled={!!result}
+        ref={input} rows={1} wrap="off" value={result ? (result.typed ?? "") : text} onChange={(e) => type(e.target.value)} aria-disabled={!!result}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
         placeholder={en.game.typeHere} aria-label={en.game.typeLabel} {...noAutofill("word-answer")} inputMode="text" enterKeyHint="send" maxLength={100}
       />
       {reveal && <span className="typing-result" role="status">{reveal}</span>}
-      <button type="submit" className="btn" disabled={!!result || !text.trim()}>{en.game.check}</button>
+      {/* pressing the button must not take the focus (and the keyboard) from the field */}
+      <button type="submit" className="btn" disabled={!!result || !text.trim()} onMouseDown={(e) => e.preventDefault()}>{en.game.check}</button>
     </form>
   );
 }
