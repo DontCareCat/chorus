@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { en } from "../../i18n/en";
-import { saveFile } from "../../lib/save-file";
+import { saveFile, shareFile } from "../../lib/save-file";
 import { encodeTheme, fileName, grade, MAX_FILE, readThemeText, themeFile, tokens } from "../../themes/theme";
 import type { ThemeData, ThemeError } from "../../themes/theme";
 import { contrast } from "../../themes/color";
@@ -24,6 +24,7 @@ export function ShareSheet({ theme, fx, say, onClose }: { theme: ThemeData; fx: 
   };
   const save = async () => {
     try {
+      if (await shareFile(file, "application/json", themeFile(theme))) return; // the phone's share sheet says the rest
       await saveFile(file, "application/json", new TextEncoder().encode(themeFile(theme)));
       say("ok", t.share.saved(file));
     } catch (e) {

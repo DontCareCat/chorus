@@ -11,3 +11,11 @@ export async function saveFile(filename: string, mime: string, bytes: Uint8Array
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** The phone app's system share sheet (it sets `chorusShareFile`); false in a browser, where the file is saved instead. */
+export async function shareFile(filename: string, mime: string, text: string): Promise<boolean> {
+  const native = (window as unknown as { chorusShareFile?: (name: string, mime: string, text: string) => Promise<void> }).chorusShareFile;
+  if (!native) return false;
+  await native(filename, mime, text);
+  return true;
+}

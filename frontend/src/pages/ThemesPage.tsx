@@ -43,6 +43,16 @@ export function ThemesPage() {
   const sections = settingsSections(user !== null, !!user?.is_admin);
   const jump = (id: string) => { sessionStorage.setItem(JUMP_KEY, id); location.hash = paths.settings(); };
   useEffect(() => { window.scrollTo?.(0, 0); loadThemes().catch((e) => say("error", msg(e))); }, [say]);
+  useEffect(() => { // a .chorus-theme file opened with the phone app: its text waits here for the import dialog
+    const take = () => {
+      let text: string | null = null;
+      try { text = sessionStorage.getItem("chorus-shared-theme"); sessionStorage.removeItem("chorus-shared-theme"); } catch { /* storage blocked */ }
+      if (text !== null) setImporting(text);
+    };
+    take();
+    window.addEventListener("chorus-shared-theme", take);
+    return () => window.removeEventListener("chorus-shared-theme", take);
+  }, []);
 
   const use = (x: Theme) => {
     if (x.id === theme.id) return;
