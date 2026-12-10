@@ -13,6 +13,7 @@ import { Dialog } from "../Dialog";
 import { Icon } from "../Icon";
 import type { IconName } from "../Icon";
 import { Head } from "../../pages/SetupPage";
+import { DriveConnect } from "./DriveConnect";
 
 const t = en.setup.music;
 const AUDIO_RE = /\.(mp3|m4a|flac|ogg|opus|wav)$/i;
@@ -20,11 +21,18 @@ const msg = (e: unknown) => (e instanceof ApiError ? e.message : en.errors.gener
 
 export type Music = { kind: "idle" } | { kind: "adding"; done: number; total: number | null } | { kind: "done"; count: number };
 
-export function MusicStep({ eyebrow, admin, youtube, music, setMusic, sync, setSync }: {
-  eyebrow: string; admin: boolean; youtube: boolean; music: Music; setMusic: (m: Music) => void; sync: boolean; setSync: (v: boolean) => void;
+export function MusicStep({ eyebrow, admin, youtube, music, setMusic, synced, onSynced }: {
+  eyebrow: string; admin: boolean; youtube: boolean; music: Music; setMusic: (m: Music) => void; synced: boolean; onSynced: () => void;
 }) {
   const [browsing, setBrowsing] = useState<"import" | "folder" | null>(null);
   const [link, setLink] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(synced);
+  const drive = useRef<HTMLDivElement>(null);
+  useEffect(() => { // the sign-in opens under the card: bring it into view (a moment later, once it knows what to show)
+    if (!syncOpen) return;
+    const id = setTimeout(() => drive.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }), 350);
+    return () => clearTimeout(id);
+  }, [syncOpen]);
   const [uploadOpen, setUploadOpen] = useState(false);
   const files = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
@@ -122,9 +130,10 @@ export function MusicStep({ eyebrow, admin, youtube, music, setMusic, sync, setS
       <div className="su-card">
         <div className="su-row center">
           <span className="su-st"><b>{t.syncTitle}</b><small>{t.syncHelp}</small></span>
-          <button type="button" className="btn secondary small" aria-pressed={sync} onClick={() => setSync(!sync)}>{sync ? <><Icon name="check" />{t.afterSetup}</> : t.setUp}</button>
+          {!synced && <button type="button" className="btn secondary small" aria-expanded={syncOpen} onClick={() => setSyncOpen((v) => !v)}>{syncOpen ? t.hide : t.setUp}</button>}
         </div>
       </div>
+      {syncOpen && <div className="su-drive" ref={drive}><DriveConnect onOn={onSynced} /></div>}
       <input ref={files} type="file" accept=".mp3,.m4a,.flac,.ogg,.opus,.wav,audio/*" multiple hidden aria-label={t.files} onChange={(e) => void upload(e.target.files)} />
       <input ref={folder} type="file" multiple hidden aria-label={t.folder} onChange={(e) => void upload(e.target.files)} />
       {browsing === "import" && <FolderBrowser mode="import" onClose={() => setBrowsing(null)} onImported={(r) => done(r.added, r.errors)} />}

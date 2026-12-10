@@ -10,7 +10,6 @@ export const appVersion = (): string => {
 };
 
 export const baseVersion = (v: string): string => v.split("-")[0]!;
-export const isFullRelease = (v: string): boolean => /^\d+\.\d+\.\d+$/.test(v);
 
 const forPlatform = (r: Release, platform: Platform): Release => ({ ...r, items: r.items.filter((i) => !i.platforms || i.platforms.includes(platform)) });
 
@@ -27,9 +26,10 @@ export function earlierReleases(version: string, platform: Platform, releases: r
   return releases.slice(at + 1).map((r) => forPlatform(r, platform)).filter((r) => r.items.length > 0);
 }
 
-/** Whether the pop-up opens by itself: a full release with something to say that has not been opened. */
+/** Whether the pop-up opens by itself: the first start on a version that has something to say and has not been opened. Betas count,
+    so an update can be tried; the full release (another version string) opens it once more. */
 export function shouldAutoOpen(version: string, platform: Platform, seen: string | null, releases: readonly Release[] = RELEASES): boolean {
-  return isFullRelease(version) && releaseFor(version, platform, releases) !== null && seen !== version;
+  return releaseFor(version, platform, releases) !== null && seen !== version;
 }
 
 /** The new "<version>@<time>" when this is the first start on the version, otherwise null. */

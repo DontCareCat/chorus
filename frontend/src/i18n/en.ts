@@ -55,7 +55,7 @@ export const en = {
       added: (n: number) => `${n} ${n === 1 ? "song" : "songs"} added`, carryOn: "Lyrics are looked up by themselves. You can carry on.", more: "Add something else",
       denied: "Music access was not given. You can allow it in the phone's Settings → Apps → Chorus → Permissions.",
       sync: "More than one device?", syncTitle: "Sync with Google Drive", syncHelp: "Your songs, scores and settings on every device, encrypted with your own password.",
-      setUp: "Set up", afterSetup: "After setup",
+      setUp: "Set up", hide: "Not now",
     },
     restore: {
       title: "Bring Chorus from your other device", lead: "Sign in to the Google account your other device syncs with, then type your sync password.",
@@ -63,6 +63,7 @@ export const en = {
       waiting: "Waiting for Google…", cancel: "Cancel", signedIn: "Signed in.", password: "Sync password", forgot: "Forgot it? Start over from Settings › Sync on the other device.", restore: "Restore",
       wrong: "That is not the sync password.", restoring: "Restoring your songs, scores and settings", background: "Song files download in the background. You can start now.",
       empty: "This Google account has no Chorus copy yet. You can set up sync later in Settings.",
+      turnOn: "Turn on sync", on: (email: string | null) => (email ? `Sync is on: ${email}` : "Sync is on"), onHelp: "It runs by itself. Settings › Sync has the rest.",
       guest: "Sign in to a Chorus account first, then connect Google Drive.", guestLink: "Sign in", unavailable: "Google Drive sync is not set up on this server.",
     },
     done: {
@@ -70,7 +71,7 @@ export const en = {
       learning: "Learning", look: "Look", playing: "Playing", online: "Online", music: "Music", restored: "Restored", sync: "Sync", change: "Change",
       fromLyrics: "Read from each song's lyrics", into: (l: string) => `translated into ${l}`, wait: (on: boolean) => `wait ${on ? "on" : "off"}`,
       lyrics: "lyrics", covers: "covers", translations: "translations", youtube: "YouTube",
-      nothing: "Nothing yet", syncNext: "sync next", songsAdded: (n: number) => `${n} ${n === 1 ? "song" : "songs"} added`, adding: "Adding songs",
+      nothing: "Nothing yet", songsAdded: (n: number) => `${n} ${n === 1 ? "song" : "songs"} added`, adding: "Adding songs",
       restoredValue: "Songs, scores and settings from Google Drive", syncOn: "On, with Google Drive", syncOff: "Not set up",
       custom: "Your own theme", again: "Run this guide again from Settings › About.",
     },

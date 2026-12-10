@@ -181,8 +181,8 @@ function PasswordRow({ icon, title, help, children }: { icon: boolean; title: st
   );
 }
 
-/** First device on this Google account: choose the password that protects the key of everything kept in Drive. */
-function SetPassword({ onDone, onCancel, say }: { onDone: (s: SyncStatusDto) => void; onCancel: () => void; say: Say }) {
+/** First device on this Google account: choose the password that protects the key of everything kept in Drive. (The setup guide shows it too.) */
+export function SetPassword({ onDone, onCancel, say }: { onDone: (s: SyncStatusDto) => void; onCancel: () => void; say: Say }) {
   const p = en.sync.password;
   const [pw, setPw] = useState("");
   const [again, setAgain] = useState("");

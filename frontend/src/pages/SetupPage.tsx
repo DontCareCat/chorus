@@ -31,7 +31,6 @@ import { noAutofill } from "../lib/noAutofill";
 import { appVersion, neverSince } from "../lib/whats-new";
 import { notify } from "../lib/notice";
 import { paths } from "../router";
-import { JUMP_KEY } from "./SettingsPage";
 import type { QueueLevel } from "../lib/queue";
 
 const t = en.setup;
@@ -83,7 +82,9 @@ export function SetupPage() {
   const [at, setAt] = useState(0);
   const [max, setMax] = useState(0);
   const [music, setMusic] = useState<Music>({ kind: "idle" });
-  const [syncNext, setSyncNext] = useState(false);
+  const [synced, setSynced] = useState(false);
+  const onSynced = useCallback(() => setSynced(true), []);
+  const onRestoring = useCallback(() => setRestoring(true), []);
   const [restoring, setRestoring] = useState(false);
   const [canContinue, setCanContinue] = useState(false);
   const [into, setInto] = useState<string | null>(null);
@@ -127,10 +128,7 @@ export function SetupPage() {
     try { sessionStorage.setItem(SKIP_KEY, "1"); } catch { /* it then asks right away: harmless */ }
     if (skipped) notify({ kind: "ok", text: t.skipped });
     else notify({ kind: "ok", text: path === "new" ? t.saved : t.welcomeBack });
-    if (!skipped && syncNext) {
-      try { sessionStorage.setItem(JUMP_KEY, "sync"); } catch { /* Settings opens at its top */ }
-      location.hash = paths.settings();
-    } else location.hash = paths.library();
+    location.hash = paths.library();
   };
 
   const next = () => {
@@ -164,9 +162,9 @@ export function SetupPage() {
     case "look": body = <Look eyebrow={eyebrow} />; break;
     case "play": body = <Playing eyebrow={eyebrow} form={form} apply={apply} admin={admin} />; break;
     case "online": body = <Online eyebrow={eyebrow} form={form} apply={apply} reload={reload} />; break;
-    case "music": body = <MusicStep eyebrow={eyebrow} admin={admin} youtube={!!form?.youtube_enabled} music={music} setMusic={setMusic} sync={syncNext} setSync={setSyncNext} />; break;
-    case "restore": body = <RestoreStep onReady={setCanContinue} onRestoring={() => setRestoring(true)} />; break;
-    case "done": body = <Done path={path} order={order} form={form} admin={admin} into={intoNow} music={music} syncNext={syncNext} restored={restoring} onSignedInSync={user ? onServer(user) || ANDROID : false} goto={goto} />; break;
+    case "music": body = <MusicStep eyebrow={eyebrow} admin={admin} youtube={!!form?.youtube_enabled} music={music} setMusic={setMusic} synced={synced} onSynced={onSynced} />; break;
+    case "restore": body = <RestoreStep onReady={setCanContinue} onRestoring={onRestoring} />; break;
+    case "done": body = <Done path={path} order={order} form={form} admin={admin} into={intoNow} music={music} synced={synced} restored={restoring} onSignedInSync={user ? onServer(user) || ANDROID : false} goto={goto} />; break;
   }
 
   const foot = (
@@ -412,8 +410,8 @@ function Online({ eyebrow, form, apply, reload }: { eyebrow: string; form: Setti
   );
 }
 
-function Done({ path, order, form, admin, into, music, syncNext, restored, onSignedInSync, goto }: {
-  path: "new" | "restore"; order: Step[]; form: SettingsDto | null; admin: boolean; into: string; music: Music; syncNext: boolean; restored: boolean; onSignedInSync: boolean; goto: (i: number) => void;
+function Done({ path, order, form, admin, into, music, synced, restored, onSignedInSync, goto }: {
+  path: "new" | "restore"; order: Step[]; form: SettingsDto | null; admin: boolean; into: string; music: Music; synced: boolean; restored: boolean; onSignedInSync: boolean; goto: (i: number) => void;
 }) {
   const d = t.done;
   const themes = useThemes();
@@ -432,7 +430,8 @@ function Done({ path, order, form, admin, into, music, syncNext, restored, onSig
     { k: d.look, v: look, tap: change("look") },
     { k: d.playing, v: [t.play[answer.mode === "typing" ? "typing" : "choosing"], admin && level ? (level === "progressive" ? en.queue.progressive : en.library.difficulty[level]!) : null, d.wait(wait.on)].filter(Boolean).join(" · "), tap: change("play") },
     ...(order.includes("online") && form ? [{ k: d.online, v: [d.lyrics, !ANDROID && form.auto_fetch_covers ? d.covers : null, form.translation_enabled ? d.translations : null, form.youtube_enabled ? d.youtube : null].filter(Boolean).join(", "), tap: change("online") }] : []),
-    { k: d.music, v: syncNext ? `${songs} · ${d.syncNext}` : songs, tap: change("music") },
+    { k: d.music, v: songs, tap: change("music") },
+    ...(synced ? [{ k: d.sync, v: d.syncOn }] : []),
   ];
   return (
     <>

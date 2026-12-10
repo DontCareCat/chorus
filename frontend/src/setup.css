@@ -157,3 +157,4 @@
 .su-sum .btn { grid-row: 1 / span 2; grid-column: 2; }
 
 @media (prefers-reduced-motion: reduce) { .su-bar[data-busy] i { animation: none; width: 50%; } .su-segs i { transition: none; } }
+.su-drive { scroll-margin-bottom: 110px; }

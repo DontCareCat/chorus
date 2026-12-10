@@ -1,7 +1,12 @@
 # Changelog
 
+## Beta 0.5.0-beta.2: What's new opens after an update, Google Drive connects inside the guide
+- What's new opens by itself on the first start of each new version, betas included (the first beta opened it for full releases only).
+- Setup guide, Music step: Google Drive sync is set up right there (sign-in, sync password), no trip to Settings.
+- Tests: e2e `setup-sync.cjs`.
+
 ## Beta 0.5.0: What's new and a setup guide
-- **What's new**: after a full release a pop-up shows what changed, once per account (a guest: per browser; the phone app: per device). Swipe or use the arrows; Wait for the right answer can be switched right there, with an example clip per choice; Earlier updates lists older releases. For 14 days a pill at the top of Settings opens it again (also Settings > About). Betas show the pill but never open the pop-up by themselves.
+- **What's new**: after a full release a pop-up shows what changed, once per account (a guest: per browser; the phone app: per device). Swipe or use the arrows; Wait for the right answer can be switched right there, with an example clip per choice; Earlier updates lists older releases. For 14 days a pill at the top of Settings opens it again (also Settings > About). 
 - **Setup guide** on a first visit: languages, look, how to play, online lookups (administrators), music, and a path that restores from Google Drive. Skip keeps the usual settings; run it again from Settings > About.
 - Settings > Playing: **Answer by** (Choosing or Typing), the default for new games on this device.
 - Database: migration 0020 (`users.whats_new_seen`, `whats_new_since`, `setup_done`); installs already in use never see the guide.

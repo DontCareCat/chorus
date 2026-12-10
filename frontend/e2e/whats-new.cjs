@@ -1,5 +1,5 @@
 // What's new (design guide section 31) at phone, landscape and PC size: opens once after a full release, pages and swipes, the
-// setting switched in place, Earlier updates, the Settings pill. Betas never open it, so the version is faked (chorus-app-version).
+// setting switched in place, Earlier updates, the Settings pill. The version is faked (chorus-app-version) to a full release; the last part runs the build's own beta.
 // Stack: a fresh server with the built frontend, e.g. (from backend/)  uv run python -m app.launcher serve --port 18311 --data-dir <tmp> --frontend ../frontend/dist
 //   CHORUS_URL=http://localhost:18311/ SHOTS=<dir> node frontend/e2e/whats-new.cjs
 const { chromium } = require("playwright");
@@ -70,9 +70,12 @@ const seed = (version) => {
   await ctx.addInitScript(seed, null);
   const page = await ctx.newPage();
   await page.goto(B); await page.waitForTimeout(2000);
-  ok((await page.locator(".wn").count()) === 0, "a beta does not open it by itself");
+  await page.waitForSelector(".wn");
+  ok(true, "a beta opens it by itself too, once");
+  await page.keyboard.press("Escape"); await page.waitForSelector(".wn", { state: "detached" });
+  await page.reload(); await page.waitForTimeout(1800);
+  ok((await page.locator(".wn").count()) === 0, "and not again");
   await page.goto(B + "#/settings"); await page.waitForSelector(".wn-pill");
-  ok((await page.getAttribute(".wn-pill", "data-new")) === "true", "but shows the shimmering pill");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/wn-beta-pill.png` });
   await browser.close();
 })();
