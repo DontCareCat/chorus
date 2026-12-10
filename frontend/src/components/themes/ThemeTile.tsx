@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { en } from "../../i18n/en";
-import { tokens, varsOf } from "../../themes/theme";
+import { tokens, speedVars, varsOf } from "../../themes/theme";
 import type { Theme, ThemeData } from "../../themes/theme";
 import { Icon } from "../Icon";
 
@@ -17,8 +17,8 @@ export function animLabel(theme: ThemeData): string {
 export function Swatch({ theme, fx }: { theme: ThemeData & { tokens?: Theme["tokens"] }; fx: boolean }) {
   return (
     <span
-      className="th-sw" aria-hidden="true" style={varsOf(tokens(theme)) as CSSProperties}
-      data-pfxb={fx ? theme.effects.border : "none"} data-pfxg={fx ? theme.effects.background : "none"} data-speed={theme.effects.speed}
+      className="th-sw" aria-hidden="true" style={{ ...varsOf(tokens(theme)), ...speedVars(theme.effects.speed) } as CSSProperties}
+      data-pfxb={fx ? theme.effects.border : "none"} data-pfxg={fx ? theme.effects.background : "none"}
     >
       <span className="th-bg" />
       <span className="th-sw-card"><i className="th-sw-aa">Aa</i><i className="th-sw-dot" /></span>

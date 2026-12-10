@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { contrast, oklchOf } from "./color";
 import { BUILTIN, PRESETS } from "./presets";
-import { CODE_PREFIX, encodeTheme, fileName, freeName, grade, readThemeText, themeFile, tokens } from "./theme";
+import { CALM, CODE_PREFIX, LIVELY, speedVars, encodeTheme, fileName, freeName, grade, readThemeText, themeFile, tokens } from "./theme";
 import type { ThemeData } from "./theme";
 
 const dark = BUILTIN[0]!;
-const mine: ThemeData = { name: "Evening ü", base: "dark", colors: { ...dark.colors, line: "#333333" }, effects: { border: "rgb", background: "stars", speed: "lively", on: ["cards"] } };
+const mine: ThemeData = { name: "Evening ü", base: "dark", colors: { ...dark.colors, line: "#333333" }, effects: { border: "rgb", background: "stars", speed: 60, on: ["cards"], player: "docked" } };
+
+describe("speed and player of an older theme", () => {
+  it("reads calm and lively as places on the slider, and floats the player", () => {
+    const old = { format: "chorus-theme", version: 1, name: "Old", base: "dark", colors: { ...dark.colors, line: null }, effects: { border: "rgb", background: "none", speed: "lively", on: ["bars"] } };
+    expect(readThemeText(JSON.stringify(old))).toMatchObject({ theme: { effects: { speed: 75, player: "floating" } } });
+  });
+  it("a faster speed means shorter durations", () => {
+    expect(speedVars(CALM)["--fxd-rgb"]).toBe("6s");
+    expect(speedVars(LIVELY)["--fxd-rgb"]).toBe("2.61s");
+    expect(parseFloat(speedVars(100)["--fxd-rgb"]!)).toBeLessThan(2);
+  });
+});
 
 describe("tokens", () => {
   it("keeps a built-in theme's hand-set values", () => {

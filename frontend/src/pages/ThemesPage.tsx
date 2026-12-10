@@ -153,6 +153,7 @@ export function ThemesPage() {
                     </>
                   )}
                   <SwitchRow title={t.moving} help={t.movingHelp} checked={fx} onChange={setFx} />
+                  {state.paused && <p className="th-warn">{t.paused[state.paused]}</p>}
                 </div>
               </section>
               <h3 className="scard-label">{t.builtin}</h3>

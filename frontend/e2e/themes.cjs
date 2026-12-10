@@ -53,11 +53,13 @@ const lrc = ["Ich gehe jeden Morgen zur Arbeit", "Du hast mich gefragt und ich h
     await page.getByRole("button", { name: "Effects" }).click();
     await page.click('.th-fxopt[data-option="rgb"]'); await page.click('.th-fxopt[data-option="stars"]');
     await page.waitForTimeout(500); await shot("06-effects"); await fits("effects");
+    await page.getByRole("slider", { name: "Speed" }).fill("100");
+    ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".th-demo")).getPropertyValue("--fxd-rgb")) < 2), "the speed slider speeds the effects up");
     await page.getByLabel("Name").fill("Blue one");
     await page.getByRole("button", { name: "Save" }).click();
     await page.waitForSelector('.th-status[data-dirty="false"]');
     const saved = await (await page.request.get(B + "api/themes")).json();
-    ok(saved.length === 1 && saved[0].name === "Blue one" && saved[0].colors.fill === "#33aaff" && saved[0].effects.background === "stars", "saved on the server");
+    ok(saved.length === 1 && saved[0].name === "Blue one" && saved[0].colors.fill === "#33aaff" && saved[0].effects.background === "stars" && saved[0].effects.speed === 100 && saved[0].effects.player === "floating", "saved on the server");
     ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--fill").trim())) === "#33aaff", "saving puts it to use");
 
     await page.getByLabel("Name").fill("Changed");
@@ -96,6 +98,37 @@ const lrc = ["Ich gehe jeden Morgen zur Arbeit", "Du hast mich gefragt und ich h
     await page.emulateMedia({ reducedMotion: "no-preference" });
     ok(errors.length === 0, "no page errors " + errors.join(" | "));
     await ctx.close();
+  }
+
+  { // the main menu keeps gliding after the themes page (no tab of its own), the game's player floats, the queue window and its menu wear the ring
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const p = await c.newPage();
+    const s = await (await p.request.post(B + "api/songs", { multipart: { file: { name: "Band - Zwei.wav", mimeType: "audio/wav", buffer: wav(26) } } })).json();
+    await p.request.post(B + `api/songs/${s.id}/lyrics/upload`, { multipart: { file: { name: "l.lrc", mimeType: "text/plain", buffer: Buffer.from(lrc) } } });
+    const g = await (await p.request.post(B + "api/games", { data: { song_id: s.id, difficulty: "easy" } })).json();
+    await p.goto(B + "#/settings/themes"); await p.waitForSelector("[data-theme-tile]");
+    await p.click('[data-theme-tile="preset:gamenight"]');
+    await p.click('.main-nav a[data-tab="home"]'); await p.waitForTimeout(400);
+    await p.click('.main-nav a[data-tab="scores"]'); await p.waitForTimeout(60);
+    ok(await p.evaluate(() => document.getAnimations().some((a) => a.transitionProperty === "transform" && a.effect.target.classList.contains("main-nav"))), "the menu's pill glides after the themes page");
+    await p.goto(B + `#/games/${g.public_id}`); await p.waitForSelector(".transport");
+    await p.waitForTimeout(600);
+    const bar = () => p.evaluate(() => { const r = document.querySelector(".transport").getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, radius: getComputedStyle(document.querySelector(".transport")).borderRadius, ring: getComputedStyle(document.querySelector(".transport"), "::after").animationName }; });
+    let b = await bar();
+    ok(b.left >= 8 && b.right >= 8 && b.bottom >= 6 && b.radius === "16px" && b.ring === "th-spin", `the player floats with its moving border ${JSON.stringify(b)}`);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/player-floating.png` });
+    await p.evaluate(() => { document.documentElement.dataset.player = "docked"; });
+    b = await bar();
+    ok(b.left === 0 && b.right === 0 && b.bottom === 0, `docked, it meets the edges ${JSON.stringify(b)}`);
+    await p.goto(B + "#/"); await p.waitForSelector(".song");
+    await p.evaluate((id) => sessionStorage.setItem("chorus_queue", JSON.stringify({ items: [{ songId: id, difficulty: "easy", mode: "choice" }], cursor: 0, run: [] })), s.id);
+    await p.reload(); await p.waitForSelector(".queue-bar-face"); await p.click(".queue-bar-face");
+    await p.waitForSelector('.sheet[data-state="open"]');
+    ok((await p.evaluate(() => getComputedStyle(document.querySelector(".sheet")).animationName)) === "th-spin", "the queue sheet has the moving border");
+    await p.click(".queue-menu-anchor > button"); await p.waitForSelector(".queue-menu");
+    ok((await p.evaluate(() => getComputedStyle(document.querySelector(".queue-menu"), "::after").animationName)) === "th-spin", "and so has its menu");
+    await p.waitForTimeout(500); if (SHOTS) await p.screenshot({ path: `${SHOTS}/queue-ring.png` });
+    await c.close();
   }
 
   // the app in four themes

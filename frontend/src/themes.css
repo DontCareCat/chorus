@@ -9,9 +9,8 @@
 :root[data-theme-id="hc"] .srow + .srow { border-top-width: var(--bw); }
 :root[data-theme-id="hc"] :focus-visible { outline-width: 3px; }
 
-/* ---------- speeds ---------- */
-[data-speed="calm"] { --fxd-rgb: 6s; --fxd-glow: 2.4s; --fxd-shine: 4.5s; --fxd-twinkle: 3.6s; --fxd-drift: 22s; }
-[data-speed="lively"] { --fxd-rgb: 2.6s; --fxd-glow: 1.2s; --fxd-shine: 2.2s; --fxd-twinkle: 1.8s; --fxd-drift: 10s; }
+/* ---------- speeds: the theme sets these from its slider (speedVars in themes/theme.ts) ---------- */
+:root { --fxd-rgb: 6s; --fxd-glow: 2.4s; --fxd-shine: 4.5s; --fxd-twinkle: 3.6s; --fxd-drift: 22s; }
 @keyframes th-spin { to { --fx-a: 360deg; } }
 @keyframes th-glow { from { opacity: 0.2; } to { opacity: 1; } }
 @keyframes th-twinkle { 0% { opacity: 0.15; } 60% { opacity: 1; } 100% { opacity: 0.4; } }
@@ -24,11 +23,11 @@
 
 /* ---------- moving borders: one ring on ::after, masked to the border band ---------- */
 :root[data-fxb][data-fx-on~="cards"] :is(.scard-body, .continue, .finish) { position: relative; }
-:root[data-fxb][data-fx-on~="cards"] .dialog { position: relative; }
+:root[data-fxb][data-fx-on~="cards"] .dialog { position: relative; } /* (.queue-menu is positioned already) */
 .th-ring { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
 
 :is(
-  :root[data-fxb][data-fx-on~="cards"] :is(.scard-body, .continue, .finish, .dialog, .sheet .grab),
+  :root[data-fxb][data-fx-on~="cards"] :is(.scard-body, .continue, .finish, .dialog, .queue-menu),
   :root[data-fxb][data-fx-on~="bars"] :is(.transport, .queue-bar),
   [data-pfxb]:not([data-pfxb="none"]).th-on-cards .th-fxc,
   [data-pfxb]:not([data-pfxb="none"]).th-on-bars .th-fxbar,
@@ -39,25 +38,34 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-/* a sheet rolls its content, so the ring sits on the handle at its top edge */
-:root[data-fxb][data-fx-on~="cards"] .sheet .grab::after { padding: 2px 2px 0; }
 
-:is(:root[data-fxb="rgb"][data-fx-on~="cards"] :is(.scard-body, .continue, .finish, .dialog, .sheet .grab), :root[data-fxb="rgb"][data-fx-on~="bars"] :is(.transport, .queue-bar),
+:is(:root[data-fxb="rgb"][data-fx-on~="cards"] :is(.scard-body, .continue, .finish, .dialog, .queue-menu), :root[data-fxb="rgb"][data-fx-on~="bars"] :is(.transport, .queue-bar),
   [data-pfxb="rgb"].th-on-cards .th-fxc, [data-pfxb="rgb"].th-on-bars .th-fxbar, [data-pfxb="rgb"].th-on-focus .th-fxf, [data-pfxb="rgb"] > .th-ring)::after {
   background: conic-gradient(from var(--fx-a), oklch(0.78 0.19 0), oklch(0.78 0.19 45), oklch(0.78 0.19 90), oklch(0.78 0.19 135), oklch(0.78 0.19 180), oklch(0.78 0.19 225), oklch(0.78 0.19 270), oklch(0.78 0.19 315), oklch(0.78 0.19 360));
   animation: th-spin var(--fxd-rgb, 6s) linear infinite;
 }
-:is(:root[data-fxb="shine"][data-fx-on~="cards"] :is(.scard-body, .continue, .finish, .dialog, .sheet .grab), :root[data-fxb="shine"][data-fx-on~="bars"] :is(.transport, .queue-bar),
+:is(:root[data-fxb="shine"][data-fx-on~="cards"] :is(.scard-body, .continue, .finish, .dialog, .queue-menu), :root[data-fxb="shine"][data-fx-on~="bars"] :is(.transport, .queue-bar),
   [data-pfxb="shine"].th-on-cards .th-fxc, [data-pfxb="shine"].th-on-bars .th-fxbar, [data-pfxb="shine"].th-on-focus .th-fxf, [data-pfxb="shine"] > .th-ring)::after {
   background: conic-gradient(from var(--fx-a), transparent 0deg 280deg, color-mix(in oklch, var(--accent) 50%, #fff) 330deg, transparent 360deg);
   animation: th-spin var(--fxd-shine, 4.5s) linear infinite;
 }
-:is(:root[data-fxb="glow"][data-fx-on~="cards"] :is(.scard-body, .continue, .finish, .dialog, .sheet .grab), :root[data-fxb="glow"][data-fx-on~="bars"] :is(.transport, .queue-bar),
+:is(:root[data-fxb="glow"][data-fx-on~="cards"] :is(.scard-body, .continue, .finish, .dialog, .queue-menu), :root[data-fxb="glow"][data-fx-on~="bars"] :is(.transport, .queue-bar),
   [data-pfxb="glow"].th-on-cards .th-fxc, [data-pfxb="glow"].th-on-bars .th-fxbar, [data-pfxb="glow"].th-on-focus .th-fxf, [data-pfxb="glow"] > .th-ring)::after {
   padding: 0; -webkit-mask: none; mask: none; border: 2px solid var(--accent);
   box-shadow: 0 0 12px color-mix(in oklch, var(--accent) 55%, transparent), inset 0 0 8px color-mix(in oklch, var(--accent) 35%, transparent);
   animation: th-glow var(--fxd-glow, 2.4s) ease-in-out infinite alternate;
 }
+/* a sheet scrolls its content, which would carry a ::after away: the ring is its own border, painted under it */
+:root:is([data-fxb="rgb"], [data-fxb="shine"])[data-fx-on~="cards"] .sheet { border: 2px solid transparent; border-bottom: none; }
+:root[data-fxb="rgb"][data-fx-on~="cards"] .sheet {
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, conic-gradient(from var(--fx-a), oklch(0.78 0.19 0), oklch(0.78 0.19 45), oklch(0.78 0.19 90), oklch(0.78 0.19 135), oklch(0.78 0.19 180), oklch(0.78 0.19 225), oklch(0.78 0.19 270), oklch(0.78 0.19 315), oklch(0.78 0.19 360)) border-box;
+  animation: th-spin var(--fxd-rgb, 6s) linear infinite;
+}
+:root[data-fxb="shine"][data-fx-on~="cards"] .sheet {
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, conic-gradient(from var(--fx-a), var(--line-strong) 0deg 280deg, color-mix(in oklch, var(--accent) 50%, #fff) 330deg, var(--line-strong) 360deg) border-box;
+  animation: th-spin var(--fxd-shine, 4.5s) linear infinite;
+}
+:root[data-fxb="glow"][data-fx-on~="cards"] .sheet { border: 2px solid var(--accent); border-bottom: none; animation: th-glow var(--fxd-glow, 2.4s) ease-in-out infinite alternate; }
 /* a field cannot carry a ::after: the one being typed in gets the effect as its shadow */
 :root[data-fxb="rgb"][data-fx-on~="focus"] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus { animation: th-focus-rgb var(--fxd-rgb, 6s) linear infinite; }
 :root:is([data-fxb="glow"], [data-fxb="shine"])[data-fx-on~="focus"] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus { animation: th-focus-glow var(--fxd-glow, 2.4s) ease-in-out infinite alternate; }
@@ -271,7 +279,19 @@ textarea.th-field { height: 96px; min-height: 0; resize: none; font-size: 14px; 
 .th-ck:disabled { color: var(--text-4); }
 .th-ck:disabled i { opacity: 0.4; }
 .th-note { font-size: 13px; color: var(--text-3); margin: 4px 4px 16px; line-height: 1.4; }
-.th-speed { width: fit-content; margin-bottom: 12px; }
+.th-speed { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 13px; color: var(--text-2); }
+.th-speed input { flex: 1; min-width: 0; accent-color: var(--text); height: 2rem; cursor: pointer; }
+.th-player { width: fit-content; margin-bottom: 12px; }
+.th-pv[data-player="docked"] .th-p-player { margin: 0 -12px; border-radius: 0; border-block: var(--bw) solid var(--line); }
+.th-pv:not([data-player="docked"]) .th-p-player { border: var(--bw) solid var(--line-strong); }
+
+/* ---------- the game's player bar floats (a theme can dock it to the edge) ---------- */
+:root:not([data-player="docked"]) .transport { align-self: center; width: min(1120px, calc(100% - 24px)); box-sizing: border-box; margin: 0 auto calc(8px + env(safe-area-inset-bottom)); padding-bottom: 0; background: var(--surface); border: var(--bw) solid var(--line-strong); border-radius: 16px; box-shadow: 0 8px 24px oklch(0 0 0 / 0.12); }
+:root:not([data-player="docked"]) .transport .transport-inner { background: transparent; padding-inline: 16px; }
+:root:not([data-player="docked"]) [data-layout="phone"] .transport .transport-inner { padding-inline: 10px; }
+/* the YouTube arrangements stretch a docked bar to the screen's edges: floating, it keeps to the grid */
+:root:not([data-player="docked"]) .game[data-game][data-yt] .transport { width: 100%; margin: 0 0 8px; box-shadow: 0 8px 24px oklch(0 0 0 / 0.12); clip-path: none; border-top: var(--bw) solid var(--line-strong); }
+:root:not([data-player="docked"]) .game[data-game][data-yt] .transport::before { display: none; }
 
 /* picker */
 .th-pk { display: grid; gap: 12px; min-width: 0; }

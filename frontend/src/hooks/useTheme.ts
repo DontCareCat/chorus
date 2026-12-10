@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { api } from "../services/api";
 import type { ThemeDto } from "../services/api";
 import { BUILTIN, PRESETS } from "../themes/presets";
-import { cssBlock, isHex, tokens } from "../themes/theme";
+import { cssBlock, isHex, speedOf, speedVars, tokens } from "../themes/theme";
 import type { Theme, ThemeData } from "../themes/theme";
 
 export const KEYS = { theme: "chorus-theme", night: "chorus-theme-night", fx: "chorus-fx", cache: "chorus-themes-cache", paint: "chorus-theme-paint" } as const;
@@ -16,6 +16,8 @@ export interface ThemeState {
   day: string;
   night: string;
   fx: boolean;
+  /** why this device keeps the moving effects still, if it does */
+  paused: "motion" | "power" | null;
   custom: Theme[];
   /** the theme shown now */
   theme: Theme;
@@ -38,7 +40,10 @@ let powerSave = false;
 
 export const customId = (uuid: string) => `custom:${uuid}`;
 export const uuidOf = (id: string) => id.replace(/^custom:/, "");
-const fromDto = (d: ThemeDto): Theme => ({ id: customId(d.id), group: "custom", name: d.name, base: d.base, colors: d.colors, effects: d.effects });
+const fromDto = (d: ThemeDto): Theme => ({
+  id: customId(d.id), group: "custom", name: d.name, base: d.base, colors: d.colors,
+  effects: { ...d.effects, speed: speedOf(d.effects.speed), player: d.effects.player ?? "floating" }, // (a theme saved before the slider and the player choice)
+});
 const toDto = (t: Theme): ThemeDto => ({ id: uuidOf(t.id), name: t.name, base: t.base, colors: t.colors, effects: t.effects });
 
 function cached(): Theme[] {
@@ -65,15 +70,15 @@ function build(custom: Theme[]): ThemeState {
   const id = c.match ? (systemDark() ? c.night : c.day) : c.day;
   const known = [...BUILTIN, ...PRESETS, ...custom].some((t) => t.id === id);
   // a theme of your own that this device has not heard of yet (the list is on its way): keep the colours it was last painted with
-  return { ...c, fx: read(KEYS.fx) !== "0", custom, theme: known ? findTheme(id, custom) : findTheme(c.match && !systemDark() ? "light" : "dark", custom) };
+  return { ...c, fx: read(KEYS.fx) !== "0", paused: powerSave ? "power" : reducedMotion() ? "motion" : null, custom, theme: known ? findTheme(id, custom) : findTheme(c.match && !systemDark() ? "light" : "dark", custom) };
 }
 
-interface Paint { id: string; base: string; css: string; fxb: string; fxg: string; speed: string; on: string }
+interface Paint { id: string; base: string; css: string; fxb: string; fxg: string; vars: Record<string, string>; on: string; player: string }
 function paintOf(t: Theme, fx: boolean): Paint {
   const own = t.id !== "dark" && t.id !== "light";
   return {
     id: t.id, base: t.base, css: own ? cssBlock(":root[data-theme-id]", tokens(t)) : "",
-    fxb: fx ? t.effects.border : "none", fxg: fx ? t.effects.background : "none", speed: t.effects.speed, on: t.effects.on.join(" "),
+    fxb: fx ? t.effects.border : "none", fxg: fx ? t.effects.background : "none", vars: speedVars(t.effects.speed), on: t.effects.on.join(" "), player: t.effects.player,
   };
 }
 
@@ -90,7 +95,8 @@ function put(p: Paint): void {
   const moving = !reducedMotion() && !powerSave;
   setData("fxb", moving ? p.fxb : "none");
   setData("fxg", moving ? p.fxg : "none");
-  setData("speed", p.speed);
+  for (const [k, v] of Object.entries(p.vars)) document.documentElement.style.setProperty(k, v);
+  setData("player", p.player);
   setData("fxOn", p.on);
   styleEl ??= (document.getElementById("theme-vars") as HTMLStyleElement | null) ?? Object.assign(document.createElement("style"), { id: "theme-vars" });
   if (styleEl.textContent !== p.css) styleEl.textContent = p.css;
@@ -148,7 +154,7 @@ export function resetThemes(): void {
 /** The phone's battery saver stops the moving effects. */
 export function setPowerSave(on: boolean): void {
   powerSave = on;
-  if (state) apply(state);
+  if (state) refresh();
 }
 
 const persist = (c: { match: boolean; day: string; night: string }) => {

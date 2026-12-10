@@ -1,5 +1,5 @@
 /* Built-in themes and presets (design guide section 29, ThemesSpecs §2). Values from the design boards; Dark and Light are the guide's own tokens (styles.css). */
-import { noEffects } from "./theme";
+import { LIVELY, noEffects } from "./theme";
 import type { Theme } from "./theme";
 
 export const BUILTIN: readonly Theme[] = [
@@ -10,7 +10,7 @@ export const BUILTIN: readonly Theme[] = [
 
 export const PRESETS: readonly Theme[] = [
   { id: "preset:starry", group: "preset", name: "Starry night", base: "dark", colors: { bg: "#070e23", surface: "#111932", text: "#f5eedc", fill: "#fbce5c", accent: "#f2cd6f", correct: "#5ed8a9", almost: "#fdb770", wrong: "#f47a7d" }, effects: { ...noEffects(), border: "none", background: "stars" }, blurb: "Deep blue, a gold moon, stars that twinkle" },
-  { id: "preset:gamenight", group: "preset", name: "Game night", base: "dark", colors: { bg: "#0b0712", surface: "#161021", text: "#f3f0f8", fill: "#ff5dd9", accent: "#1edff9", correct: "#4eed80", almost: "#ffc039", wrong: "#ff5453" }, effects: { ...noEffects(), border: "rgb", background: "none", speed: "lively" }, blurb: "Neon on black, RGB borders that run round" },
+  { id: "preset:gamenight", group: "preset", name: "Game night", base: "dark", colors: { bg: "#0b0712", surface: "#161021", text: "#f3f0f8", fill: "#ff5dd9", accent: "#1edff9", correct: "#4eed80", almost: "#ffc039", wrong: "#ff5453" }, effects: { ...noEffects(), border: "rgb", background: "none", speed: LIVELY }, blurb: "Neon on black, RGB borders that run round" },
   { id: "preset:sunset", group: "preset", name: "Sunset tape", base: "dark", colors: { bg: "#1a0a1e", surface: "#28132d", text: "#f9ece1", fill: "#ff9853", accent: "#fb80ca", correct: "#56de9f", almost: "#f5c761", wrong: "#ff5f5b" }, effects: { ...noEffects(), border: "shine", background: "none" }, blurb: "Cassette orange and pink, a light runs along the edges" },
   { id: "preset:deepsea", group: "preset", name: "Deep sea", base: "dark", colors: { bg: "#00151d", surface: "#012029", text: "#e0f3f4", fill: "#53ecdc", accent: "#54e0d8", correct: "#78e292", almost: "#fcbe62", wrong: "#f97770" }, effects: { ...noEffects(), border: "none", background: "drift" }, blurb: "Teal water, slow light drifting behind" },
   { id: "preset:vinyl", group: "preset", name: "Vinyl café", base: "dark", colors: { bg: "#20160f", surface: "#2c2017", text: "#f3e6d2", fill: "#f0aa63", accent: "#edb56e", correct: "#88cf8a", almost: "#ebc166", wrong: "#f0796b" }, effects: noEffects(), blurb: "Coffee brown and caramel" },

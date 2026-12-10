@@ -41,7 +41,8 @@ describe("the theme store", () => {
     localStorage.setItem(KEYS.theme, "dark");
     startThemes();
     const undo = pickTheme("preset:gamenight");
-    expect(html()).toMatchObject({ themeId: "preset:gamenight", fxb: "rgb", speed: "lively" });
+    expect(html()).toMatchObject({ themeId: "preset:gamenight", fxb: "rgb", player: "floating" });
+    expect(document.documentElement.style.getPropertyValue("--fxd-rgb")).toBe("2.61s");
     expect(css()).toContain("--fill:#ff5dd9");
     setFx(false);
     expect(html().fxb).toBeUndefined();

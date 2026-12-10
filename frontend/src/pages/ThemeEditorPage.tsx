@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "../components/Dialog";
 import { Icon } from "../components/Icon";
@@ -13,7 +14,7 @@ import { noAutofill } from "../lib/noAutofill";
 import { blockNavigation, paths } from "../router";
 import { ApiError } from "../services/api";
 import { BUILTIN, PRESETS } from "../themes/presets";
-import { BACKGROUNDS, BORDERS, ELEMENTS, freeName, MAX_NAME, MAX_THEMES, PLACES, readability, tokens } from "../themes/theme";
+import { BACKGROUNDS, BORDERS, ELEMENTS, freeName, MAX_NAME, MAX_THEMES, PLACES, readability, tokens, speedVars } from "../themes/theme";
 import type { ColorKey, Effects, Theme, ThemeData } from "../themes/theme";
 
 const t = en.themes;
@@ -52,7 +53,7 @@ export function ThemeEditorPage({ id, copy }: { id: string; copy: boolean }) {
 }
 
 function Editor({ source, copy }: { source: Theme; copy: boolean }) {
-  const { fx, custom } = useThemes();
+  const { fx, paused, custom } = useThemes();
   const phone = useLayout() === "phone";
   const landscape = useMedia("(orientation: landscape)");
   const kind = !phone ? "wide" : landscape ? "land" : "phone";
@@ -134,7 +135,7 @@ function Editor({ source, copy }: { source: Theme; copy: boolean }) {
     <div className="th-fxopts" data-n={list.length}>
       {list.map((k) => (
         <button key={k} type="button" className="th-fxopt" aria-pressed={current === k} onClick={() => set(k)} data-option={k}>
-          <span className="th-demo" data-speed={draft.effects.speed} {...(demo === "pfxb" ? { "data-pfxb": k } : { "data-pfxg": k })}><span className={demo === "pfxb" ? "th-ring" : "th-bg"} /></span>
+          <span className="th-demo" style={speedVars(draft.effects.speed) as CSSProperties} {...(demo === "pfxb" ? { "data-pfxb": k } : { "data-pfxg": k })}><span className={demo === "pfxb" ? "th-ring" : "th-bg"} /></span>
           <b>{names[k][0]}</b>
           <small>{names[k][1]}</small>
         </button>
@@ -228,10 +229,17 @@ function Editor({ source, copy }: { source: Theme; copy: boolean }) {
               <p className="th-label">{e.background}</p>
               {options(BACKGROUNDS, draft.effects.background, t.backgrounds, "pfxg", (background) => effect({ background }))}
               <p className="th-label">{e.speed}</p>
-              <div className="segmented th-speed" role="group" aria-label={e.speed}>
-                <button type="button" aria-pressed={draft.effects.speed === "calm"} onClick={() => effect({ speed: "calm" })}>{e.calm}</button>
-                <button type="button" aria-pressed={draft.effects.speed === "lively"} onClick={() => effect({ speed: "lively" })}>{e.lively}</button>
+              <div className="th-speed">
+                <span>{e.slower}</span>
+                <input type="range" className="volume-slider" min={0} max={100} step={5} value={draft.effects.speed} aria-label={e.speed} style={{ "--p": `${draft.effects.speed}%` } as CSSProperties} onChange={(ev) => effect({ speed: Number(ev.target.value) })} />
+                <span>{e.faster}</span>
               </div>
+              <p className="th-label">{e.player}</p>
+              <div className="segmented th-player" role="group" aria-label={e.player}>
+                <button type="button" aria-pressed={draft.effects.player === "floating"} onClick={() => effect({ player: "floating" })}>{e.floating}</button>
+                <button type="button" aria-pressed={draft.effects.player === "docked"} onClick={() => effect({ player: "docked" })}>{e.docked}</button>
+              </div>
+              {paused && <p className="th-warn">{t.paused[paused]}</p>}
               <p className="th-note">{e.reduced}</p>
             </>
           )}

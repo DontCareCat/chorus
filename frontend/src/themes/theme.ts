@@ -7,12 +7,14 @@ export type Colors = Record<(typeof COLOR_KEYS)[number], string> & { line?: stri
 
 export type BorderFx = "none" | "rgb" | "glow" | "shine";
 export type BackgroundFx = "none" | "stars" | "drift";
-export type Speed = "calm" | "lively";
+/** How fast the effects move, 0 (slowest) to 100. Themes from before the slider say "calm" or "lively" (see speedOf). */
+export type Speed = number;
+export type PlayerStyle = "floating" | "docked";
 export type FxPlace = "cards" | "bars" | "focus";
 export const BORDERS: readonly BorderFx[] = ["none", "rgb", "glow", "shine"];
 export const BACKGROUNDS: readonly BackgroundFx[] = ["none", "stars", "drift"];
 export const PLACES: readonly FxPlace[] = ["cards", "bars", "focus"];
-export interface Effects { border: BorderFx; background: BackgroundFx; speed: Speed; on: FxPlace[] }
+export interface Effects { border: BorderFx; background: BackgroundFx; speed: Speed; on: FxPlace[]; player: PlayerStyle }
 export type Base = "light" | "dark";
 
 /** What a person's theme stores (the database, the file and the code carry exactly this). */
@@ -29,7 +31,17 @@ export interface Theme extends ThemeData {
 export const MAX_NAME = 40;
 export const MAX_THEMES = 50;
 
-export const noEffects = (): Effects => ({ border: "none", background: "none", speed: "calm", on: [...PLACES] });
+export const noEffects = (): Effects => ({ border: "none", background: "none", speed: CALM, on: [...PLACES], player: "floating" });
+
+export const CALM = 25;
+export const LIVELY = 75;
+export const speedOf = (v: unknown): number => (v === "lively" ? LIVELY : typeof v === "number" && Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : CALM);
+const DURATIONS = { rgb: 6, glow: 2.4, shine: 4.5, twinkle: 3.6, drift: 22 }; // seconds at CALM
+/** The effect durations at a speed, as the custom properties themes.css reads: LIVELY is 2.3 times as fast as CALM. */
+export function speedVars(speed: Speed): Record<string, string> {
+  const f = 2.3 ** ((CALM - speed) / (LIVELY - CALM));
+  return Object.fromEntries(Object.entries(DURATIONS).map(([k, s]) => [`--fxd-${k}`, `${Math.round(s * f * 100) / 100}s`]));
+}
 
 /** Every guide token of a theme (plan §4). A built-in theme carries its exact guide values. */
 export function tokens(t: Pick<Theme, "base" | "colors" | "tokens">): Record<string, string> {
@@ -117,7 +129,7 @@ export function parseTheme(raw: unknown): { theme: ThemeData } | { error: ThemeE
       base: o.base === "light" ? "light" : "dark",
       colors,
       effects: {
-        border: pick(e.border, BORDERS, "none"), background: pick(e.background, BACKGROUNDS, "none"), speed: e.speed === "lively" ? "lively" : "calm",
+        border: pick(e.border, BORDERS, "none"), background: pick(e.background, BACKGROUNDS, "none"), speed: speedOf(e.speed), player: e.player === "docked" ? "docked" : "floating",
         on: Array.isArray(e.on) ? PLACES.filter((p) => (e.on as unknown[]).includes(p)) : [...PLACES],
       },
     },
@@ -128,7 +140,7 @@ export function parseTheme(raw: unknown): { theme: ThemeData } | { error: ThemeE
 export function themeDocument(t: ThemeData): object {
   const colors: Record<string, string | null> = Object.fromEntries(COLOR_KEYS.map((k) => [k, t.colors[k]]));
   colors.line = t.colors.line || null;
-  return { format: "chorus-theme", version: 1, name: t.name, base: t.base, colors, effects: { border: t.effects.border, background: t.effects.background, speed: t.effects.speed, on: t.effects.on } };
+  return { format: "chorus-theme", version: 1, name: t.name, base: t.base, colors, effects: { border: t.effects.border, background: t.effects.background, speed: t.effects.speed, on: t.effects.on, player: t.effects.player } };
 }
 export const themeFile = (t: ThemeData): string => JSON.stringify(themeDocument(t), null, 1);
 export const fileName = (name: string): string => `${name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim() || "theme"}${FILE_EXT}`;

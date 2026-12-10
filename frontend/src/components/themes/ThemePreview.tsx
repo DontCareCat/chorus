@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { tokens, varsOf } from "../../themes/theme";
+import { speedVars, tokens, varsOf } from "../../themes/theme";
 import type { ColorKey, Theme, ThemeData } from "../../themes/theme";
 import { Icon } from "../Icon";
 
@@ -12,13 +12,13 @@ const BARS = Array.from({ length: 30 }, (_, i) => (
  * The words are decoration (German lyrics, English labels) and are hidden from screen readers.
  */
 export function ThemePreview({ theme, fx, spot, label }: { theme: ThemeData & { tokens?: Theme["tokens"] }; fx: boolean; spot?: ColorKey | null; label: string }) {
-  const vars = varsOf(tokens(theme));
+  const vars = { ...varsOf(tokens(theme)), ...speedVars(theme.effects.speed) };
   const on = theme.effects.on.map((p) => `th-on-${p}`).join(" ");
   return (
     <div className="th-pvbox" role="img" aria-label={label}>
       <div
         className={`th-pv ${on}`} aria-hidden="true" data-spot={spot ?? ""} style={vars as CSSProperties}
-        data-pfxb={fx ? theme.effects.border : "none"} data-pfxg={fx ? theme.effects.background : "none"} data-speed={theme.effects.speed}
+        data-pfxb={fx ? theme.effects.border : "none"} data-pfxg={fx ? theme.effects.background : "none"} data-player={theme.effects.player}
       >
         <span className="th-bg" />
       <div className="th-p-top"><span className="th-pvi" data-el="text" style={{ display: "grid" }}><Icon name="arrowBack" /></span><div className="tt"><b className="th-pvi" data-el="text">Papierbrücke</b><small className="th-pvi" data-el="text">Mara Vell · Medium · DE</small></div><span className="th-p-pill th-pvi" data-el="surface">1,240<i>x3</i></span></div>

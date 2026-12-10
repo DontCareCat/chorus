@@ -8,7 +8,7 @@ const TABS: { id: string; icon: IconName; label: string; href: () => string; on:
   { id: "playlists", icon: "queue", label: en.nav.playlists, href: paths.playlists, on: ["playlists", "playlist"] },
   { id: "dictionary", icon: "menuBook", label: en.nav.dictionary, href: paths.dictionary, on: ["dictionary", "review"] },
   { id: "scores", icon: "leaderboard", label: en.nav.scores, href: paths.scores, on: ["scores"] },
-  { id: "settings", icon: "tune", label: en.nav.settings, href: paths.settings, on: ["settings", "backups"] },
+  { id: "settings", icon: "tune", label: en.nav.settings, href: paths.settings, on: ["settings", "backups", "themes", "themeEditor"] },
 ];
 
 /**

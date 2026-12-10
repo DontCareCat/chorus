@@ -32,7 +32,10 @@ export function useThumb<T extends HTMLElement = HTMLDivElement>(key?: string): 
     }
     set(now);
     if (key) remembered.set(key, now);
-    if (el.dataset.thumb !== "glide") el.dataset.thumb = "still";
+    if (el.dataset.thumb !== "glide") {
+      el.dataset.thumb = "still";
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (el.dataset.thumb === "still") el.dataset.thumb = "glide"; })); // the next choice glides (also after a screen with no choice)
+    }
   }, [el, key]);
 
   useLayoutEffect(() => measure()); // after every render: the chosen option or the labels may have changed

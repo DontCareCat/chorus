@@ -16,7 +16,7 @@
         var p = saved && saved[matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"];
         if (p) {
           var d = document.documentElement.dataset;
-          d.theme = p.base; d.themeId = p.id; d.speed = p.speed; d.fxOn = p.on;
+          d.theme = p.base; d.themeId = p.id; d.player = p.player; d.fxOn = p.on; for (var k in p.vars) document.documentElement.style.setProperty(k, p.vars[k]);
           if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { if (p.fxb !== "none") d.fxb = p.fxb; if (p.fxg !== "none") d.fxg = p.fxg; }
           if (p.css) { var st = document.createElement("style"); st.id = "theme-vars"; st.textContent = p.css; document.head.appendChild(st); }
         }
