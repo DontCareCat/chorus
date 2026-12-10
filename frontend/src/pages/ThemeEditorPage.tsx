@@ -85,6 +85,13 @@ function Editor({ source, copy }: { source: Theme; copy: boolean }) {
     return () => { unblock(); window.removeEventListener("beforeunload", unload); };
   }, []);
 
+  useEffect(() => { // Esc (and the phone's back) closes the colour picker before anything else
+    if (sel === null) return;
+    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") setSel(null); };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [sel]);
+
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
   // a built-in's hand-set tokens only fit its own colours: any change works the rest out afresh, but keeps its Lines colour
   const color = (k: ColorKey, hex: string | null) => setDraft((d) => ({ ...d, tokens: undefined, colors: { ...d.colors, line: d.colors.line || d.tokens?.line || null, [k]: hex } }));
@@ -170,8 +177,7 @@ function Editor({ source, copy }: { source: Theme; copy: boolean }) {
         <div className="th-ed-preview">{preview}</div>
         <div className="th-ed-pane">
           <label className="th-label">{e.name}
-            <input type="text" {...noAutofill("theme-name")} className="th-field" value={draft.name} maxLength={MAX_NAME} onChange={(ev) => patch({ name: ev.target.value })}
-              onFocus={(ev) => { const field = ev.currentTarget; setTimeout(() => field.scrollIntoView?.({ block: "center" }), 300); /* after the keyboard is up */ }} />
+            <input type="text" {...noAutofill("theme-name")} className="th-field" value={draft.name} maxLength={MAX_NAME} onChange={(ev) => patch({ name: ev.target.value })} />
           </label>
           <div className="th-tabrow">
             <div className="segmented thumbs" role="group" aria-label={e.title} ref={tabThumb}>

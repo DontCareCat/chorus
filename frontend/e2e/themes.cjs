@@ -135,6 +135,11 @@ const lrc = ["Ich gehe jeden Morgen zur Arbeit", "Du hast mich gefragt und ich h
     await p.click('.th-ed .th-label input'); await p.waitForTimeout(500);
     ok(await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return getComputedStyle(document.querySelector(".th-ed-preview")).position === "static" && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === document.activeElement; }), "the name field is in sight while typing");
     await p.evaluate(() => document.activeElement.blur());
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector(".th-ed h1")).userSelect === "none" && getComputedStyle(document.querySelector(".th-label")).userSelect === "none" && getComputedStyle(document.querySelector(".th-ed .th-label input")).userSelect === "text"), "on a touch screen only fields can be selected");
+    await p.click('[data-color="bg"]'); await p.waitForSelector(".th-pk"); await p.keyboard.press("Escape"); await p.waitForTimeout(100);
+    ok((await p.locator(".th-pk").count()) === 0, "Escape closes the colour picker");
+    const note = await p.evaluate(() => { const l = document.createElement("div"); l.className = "settings-layout"; l.dataset.phone = "true"; l.innerHTML = '<div class="scard"><div class="scard-body"><div class="srow" data-kind="note"><span class="sico" data-s="off">i</span><div class="srow-text"><strong>Where song files go</strong><small>They are written next to your library, in a folder of their own.</small></div></div></div></div>'; document.body.append(l); const a = l.querySelector(".sico").getBoundingClientRect(), b = l.querySelector(".srow-text").getBoundingClientRect(); l.remove(); return { icon: a.width, left: b.left - a.left, top: b.top - a.top }; });
+    ok(note.icon <= 24 && note.left > 0 && note.left < 48 && Math.abs(note.top) < 24, `a settings note keeps its icon beside the text ${JSON.stringify(note)}`);
     await p.goto(B + "#/"); await p.waitForSelector(".song");
     await p.evaluate((id) => sessionStorage.setItem("chorus_queue", JSON.stringify({ items: [{ songId: id, difficulty: "easy", mode: "choice" }], cursor: 0, run: [] })), s.id);
     await p.reload(); await p.waitForSelector(".queue-bar-face"); await p.click(".queue-bar-face");

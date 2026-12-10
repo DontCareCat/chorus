@@ -1526,7 +1526,7 @@ button.queue-bar-face { cursor: pointer; }
 .srow[data-kind="folders"] .folder-list li { padding: 8px 0; }
 .srow[data-kind="folders"] .srow-field { margin-top: 0; }
 .settings-body .segmented { background: var(--surface-2); }
-.settings-layout[data-phone] .srow:not([data-kind="switch"], [data-kind="account"], [data-kind="users"], [data-kind="folders"], [data-kind="status"], [data-kind="progress"], [data-kind="devices"], [data-kind="quota"], [data-kind="code"]) > :not(.srow-text) { grid-column: 1 / -1; justify-self: start; }
+.settings-layout[data-phone] .srow:not([data-kind="switch"], [data-kind="account"], [data-kind="users"], [data-kind="folders"], [data-kind="note"], [data-kind="status"], [data-kind="progress"], [data-kind="devices"], [data-kind="quota"], [data-kind="code"]) > :not(.srow-text) { grid-column: 1 / -1; justify-self: start; }
 .settings-layout[data-phone] .srow[data-kind="choice"] > .srow-control, .settings-layout[data-phone] .srow[data-kind="text"] > .srow-field { justify-self: stretch; }
 .settings-layout[data-phone] .srow-actions { justify-content: flex-start; }
 .settings-layout[data-phone] .srow[data-kind="switch"] { align-items: start; }
@@ -1937,3 +1937,9 @@ button.queue-bar-face { cursor: pointer; }
 
 /* the clear cross of a search field shows whenever there is something to clear, not only while the field has the focus */
 input[type="search"]::-webkit-search-cancel-button { opacity: 1; pointer-events: auto; }
+
+/* phones and tablets: holding a finger on a label must not select it; only what is typed into fields can be */
+@media (pointer: coarse) {
+  html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+}
