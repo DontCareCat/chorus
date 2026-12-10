@@ -8,6 +8,7 @@ import { ShareSheet } from "../components/themes/ThemeSheets";
 import { Toast, useToast } from "../components/Toast";
 import { useLayout } from "../hooks/useLayout";
 import { useMedia } from "../hooks/useMedia";
+import { useThumb } from "../hooks/useThumb";
 import { createTheme, loadThemes, pickTheme, saveTheme, useThemes } from "../hooks/useTheme";
 import { en } from "../i18n/en";
 import { noAutofill } from "../lib/noAutofill";
@@ -64,6 +65,8 @@ function Editor({ source, copy }: { source: Theme; copy: boolean }) {
   const [tab, setTab] = useState<"colours" | "effects">("colours");
   const [sel, setSel] = useState<ColorKey | null>(null);
   const [share, setShare] = useState(false);
+  const tabThumb = useThumb();
+  const toneThumb = useThumb();
   const [leaving, setLeaving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useToast(2500);
@@ -145,7 +148,7 @@ function Editor({ source, copy }: { source: Theme; copy: boolean }) {
 
   const preview = (
     <PreviewFrame
-      title={spot ? t.elements[spot.key][0]! : e.everything} sub={spot ? t.elements[spot.key][1]! : e.pick}
+      title={spot?.key && t.elements[spot.key][0]} sub={spot?.key && t.elements[spot.key][1]}
       side={spot && <button type="button" className="chip" onClick={() => setSel(null)}>{e.showAll}</button>}
     >
       <ThemePreview theme={draft} fx={fx} spot={sel} label={t.preview} />
@@ -167,17 +170,18 @@ function Editor({ source, copy }: { source: Theme; copy: boolean }) {
         <div className="th-ed-preview">{preview}</div>
         <div className="th-ed-pane">
           <label className="th-label">{e.name}
-            <input type="text" {...noAutofill("theme-name")} className="th-field" value={draft.name} maxLength={MAX_NAME} onChange={(ev) => patch({ name: ev.target.value })} />
+            <input type="text" {...noAutofill("theme-name")} className="th-field" value={draft.name} maxLength={MAX_NAME} onChange={(ev) => patch({ name: ev.target.value })}
+              onFocus={(ev) => { const field = ev.currentTarget; setTimeout(() => field.scrollIntoView?.({ block: "center" }), 300); /* after the keyboard is up */ }} />
           </label>
           <div className="th-tabrow">
-            <div className="segmented" role="group" aria-label={e.title}>
+            <div className="segmented thumbs" role="group" aria-label={e.title} ref={tabThumb}>
               <button type="button" aria-pressed={tab === "colours"} onClick={() => setTab("colours")}>{e.colours}</button>
               <button type="button" aria-pressed={tab === "effects"} onClick={() => { setTab("effects"); setSel(null); }}>{e.effects}</button>
             </div>
             {tab === "colours" && (
               <div className="th-tones">
                 <span>{e.tones}</span>
-                <div className="segmented" role="group" aria-label={e.tones}>
+                <div className="segmented thumbs" role="group" aria-label={e.tones} ref={toneThumb}>
                   <button type="button" aria-pressed={draft.base === "light"} onClick={() => patch({ base: "light", tokens: undefined })}>{e.light}</button>
                   <button type="button" aria-pressed={draft.base === "dark"} onClick={() => patch({ base: "dark", tokens: undefined })}>{e.dark}</button>
                 </div>
@@ -233,11 +237,6 @@ function Editor({ source, copy }: { source: Theme; copy: boolean }) {
                 <span>{e.slower}</span>
                 <input type="range" className="volume-slider" min={0} max={100} step={5} value={draft.effects.speed} aria-label={e.speed} style={{ "--p": `${draft.effects.speed}%` } as CSSProperties} onChange={(ev) => effect({ speed: Number(ev.target.value) })} />
                 <span>{e.faster}</span>
-              </div>
-              <p className="th-label">{e.player}</p>
-              <div className="segmented th-player" role="group" aria-label={e.player}>
-                <button type="button" aria-pressed={draft.effects.player === "floating"} onClick={() => effect({ player: "floating" })}>{e.floating}</button>
-                <button type="button" aria-pressed={draft.effects.player === "docked"} onClick={() => effect({ player: "docked" })}>{e.docked}</button>
               </div>
               {paused && <p className="th-warn">{t.paused[paused]}</p>}
               <p className="th-note">{e.reduced}</p>

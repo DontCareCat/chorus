@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { useThemes } from "../../hooks/useTheme";
 import { speedVars, tokens, varsOf } from "../../themes/theme";
 import type { ColorKey, Theme, ThemeData } from "../../themes/theme";
 import { Icon } from "../Icon";
@@ -13,12 +14,13 @@ const BARS = Array.from({ length: 30 }, (_, i) => (
  */
 export function ThemePreview({ theme, fx, spot, label }: { theme: ThemeData & { tokens?: Theme["tokens"] }; fx: boolean; spot?: ColorKey | null; label: string }) {
   const vars = { ...varsOf(tokens(theme)), ...speedVars(theme.effects.speed) };
+  const { player } = useThemes();
   const on = theme.effects.on.map((p) => `th-on-${p}`).join(" ");
   return (
     <div className="th-pvbox" role="img" aria-label={label}>
       <div
         className={`th-pv ${on}`} aria-hidden="true" data-spot={spot ?? ""} style={vars as CSSProperties}
-        data-pfxb={fx ? theme.effects.border : "none"} data-pfxg={fx ? theme.effects.background : "none"} data-player={theme.effects.player}
+        data-pfxb={fx ? theme.effects.border : "none"} data-pfxg={fx ? theme.effects.background : "none"} data-player={player}
       >
         <span className="th-bg" />
       <div className="th-p-top"><span className="th-pvi" data-el="text" style={{ display: "grid" }}><Icon name="arrowBack" /></span><div className="tt"><b className="th-pvi" data-el="text">Papierbrücke</b><small className="th-pvi" data-el="text">Mara Vell · Medium · DE</small></div><span className="th-p-pill th-pvi" data-el="surface">1,240<i>x3</i></span></div>
@@ -40,14 +42,16 @@ export function ThemePreview({ theme, fx, spot, label }: { theme: ThemeData & { 
 }
 
 /** The preview in its frame, with a title line (and a button) under it. */
-export function PreviewFrame({ title, sub, side, children, foot }: { title: string; sub: string; side?: ReactNode; foot?: ReactNode; children: ReactNode }) {
+export function PreviewFrame({ title, sub, side, children, foot }: { title?: string; sub?: string; side?: ReactNode; foot?: ReactNode; children: ReactNode }) {
   return (
     <div className="th-frame">
       {children}
-      <div className="th-pvlab">
-        <div className="srow-text"><strong>{title}</strong><small>{sub}</small></div>
-        {side}
-      </div>
+      {title && (
+        <div className="th-pvlab">
+          <div className="srow-text"><strong>{title}</strong><small>{sub}</small></div>
+          {side}
+        </div>
+      )}
       {foot}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useThumb } from "../hooks/useThumb";
 import { en } from "../i18n/en";
 import { saveFile } from "../lib/save-file";
 import { api, ApiError } from "../services/api";
@@ -14,6 +15,7 @@ interface Scope { status: DictStatus; language?: string; q?: string }
 export function DictionaryExchange({ mode, scope, shown, defaultLanguage, onClose, onImported }: {
   mode: "export" | "import"; scope: Scope; shown: number; defaultLanguage: string; onClose: () => void; onImported: () => void;
 }) {
+  const formatThumb = useThumb();
   const [format, setFormat] = useState<"apkg" | "txt">("apkg");
   const [schedule, setSchedule] = useState(true);
   const [language, setLanguage] = useState(defaultLanguage);
@@ -62,7 +64,7 @@ export function DictionaryExchange({ mode, scope, shown, defaultLanguage, onClos
         <p className="muted" id="exchange-help">{mode === "export" ? t.exportHelp(shown) : t.importHelp}</p>
         {mode === "export" ? (
           <>
-            <div className="segmented" role="group" aria-label={t.format}>
+            <div className="segmented thumbs" role="group" aria-label={t.format} ref={formatThumb}>
               <button type="button" aria-pressed={format === "apkg"} onClick={() => setFormat("apkg")}>{t.apkg}</button>
               <button type="button" aria-pressed={format === "txt"} onClick={() => setFormat("txt")}>{t.txt}</button>
             </div>

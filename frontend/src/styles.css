@@ -1934,3 +1934,6 @@ button.queue-bar-face { cursor: pointer; }
 .queue-bar.tinted { background: var(--surface); border-color: transparent; }
 .queue-bar.tinted .queue-bar-row { background: var(--surface); transition: background-color 0.3s var(--ease-standard); }
 .tool-dialog.tinted, .sheet.tinted, .sheet.tinted .grab { background: var(--surface); }
+
+/* the clear cross of a search field shows whenever there is something to clear, not only while the field has the focus */
+input[type="search"]::-webkit-search-cancel-button { opacity: 1; pointer-events: auto; }

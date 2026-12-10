@@ -4,7 +4,7 @@ import type { ActionItem } from "../components/ActionMenu";
 import { useConfirm } from "../components/Confirm";
 import { Icon } from "../components/Icon";
 import { Select } from "../components/Select";
-import { PickerRow, SectionNav, SwitchRow } from "../components/SettingsKit";
+import { PickerRow, SectionNav, SwitchRow, ChoiceRow } from "../components/SettingsKit";
 import { PreviewFrame, ThemePreview } from "../components/themes/ThemePreview";
 import { ImportSheet, readThemeFile, ShareSheet } from "../components/themes/ThemeSheets";
 import { ThemeTile } from "../components/themes/ThemeTile";
@@ -13,7 +13,8 @@ import { useAsync } from "../hooks/useAsync";
 import { useAuth } from "../hooks/useAuth";
 import { useLayout } from "../hooks/useLayout";
 import { useMedia } from "../hooks/useMedia";
-import { createTheme, deleteTheme, findTheme, loadThemes, pickTheme, setFx, setMatch, setSide, useThemes } from "../hooks/useTheme";
+import { createTheme, deleteTheme, findTheme, loadThemes, pickTheme, setFx, setMatch, setPlayer, setSide, useThemes } from "../hooks/useTheme";
+import { useThumb } from "../hooks/useThumb";
 import { en } from "../i18n/en";
 import { paths } from "../router";
 import { api, ApiError } from "../services/api";
@@ -34,6 +35,7 @@ export function ThemesPage() {
   const confirm = useConfirm();
   const state = useThemes();
   const { theme, custom, fx, match } = state;
+  const playerThumb = useThumb();
   const sync = useAsync(() => api.syncStatus(), []);
   const [toast, setToast] = useToast(2500);
   const say = useCallback((kind: "ok" | "error", text: string) => setToast({ kind, text }), [setToast]);
@@ -152,6 +154,12 @@ export function ThemesPage() {
                       </PickerRow>
                     </>
                   )}
+                  <ChoiceRow title={t.player}>
+                    <div className="segmented thumbs" role="group" aria-label={t.player} ref={playerThumb}>
+                      <button type="button" aria-pressed={state.player === "floating"} onClick={() => setPlayer("floating")}>{t.floating}</button>
+                      <button type="button" aria-pressed={state.player === "docked"} onClick={() => setPlayer("docked")}>{t.docked}</button>
+                    </div>
+                  </ChoiceRow>
                   <SwitchRow title={t.moving} help={t.movingHelp} checked={fx} onChange={setFx} />
                   {state.paused && <p className="th-warn">{t.paused[state.paused]}</p>}
                 </div>

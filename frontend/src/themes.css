@@ -13,6 +13,11 @@
 :root { --fxd-rgb: 6s; --fxd-glow: 2.4s; --fxd-shine: 4.5s; --fxd-twinkle: 3.6s; --fxd-drift: 22s; }
 @keyframes th-spin { to { --fx-a: 360deg; } }
 @keyframes th-glow { from { opacity: 0.2; } to { opacity: 1; } }
+/* the same pulse for an element that is its own border (a sheet): fading it would fade everything in it */
+@keyframes th-glow-edge {
+  from { border-color: color-mix(in oklch, var(--accent) 30%, transparent); box-shadow: 0 0 3px color-mix(in oklch, var(--accent) 15%, transparent); }
+  to { border-color: var(--accent); box-shadow: 0 0 14px color-mix(in oklch, var(--accent) 55%, transparent); }
+}
 @keyframes th-twinkle { 0% { opacity: 0.15; } 60% { opacity: 1; } 100% { opacity: 0.4; } }
 @keyframes th-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(30%, 25%) scale(1.25); } }
 @keyframes th-focus-rgb {
@@ -65,7 +70,7 @@
   background: linear-gradient(var(--surface), var(--surface)) padding-box, conic-gradient(from var(--fx-a), var(--line-strong) 0deg 280deg, color-mix(in oklch, var(--accent) 50%, #fff) 330deg, var(--line-strong) 360deg) border-box;
   animation: th-spin var(--fxd-shine, 4.5s) linear infinite;
 }
-:root[data-fxb="glow"][data-fx-on~="cards"] .sheet { border: 2px solid var(--accent); border-bottom: none; animation: th-glow var(--fxd-glow, 2.4s) ease-in-out infinite alternate; }
+:root[data-fxb="glow"][data-fx-on~="cards"] .sheet { border: 2px solid var(--accent); border-bottom: none; animation: th-glow-edge var(--fxd-glow, 2.4s) ease-in-out infinite alternate; }
 /* a field cannot carry a ::after: the one being typed in gets the effect as its shadow */
 :root[data-fxb="rgb"][data-fx-on~="focus"] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus { animation: th-focus-rgb var(--fxd-rgb, 6s) linear infinite; }
 :root:is([data-fxb="glow"], [data-fxb="shine"])[data-fx-on~="focus"] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus { animation: th-focus-glow var(--fxd-glow, 2.4s) ease-in-out infinite alternate; }
@@ -130,10 +135,12 @@ a.th-row:hover { background: var(--surface-2); color: var(--text); }
 .th-sw-ok { position: absolute; right: 30px; bottom: 10px; width: 10px; height: 10px; border-radius: 3px; background: var(--correct); }
 .th-sw-wr { position: absolute; right: 14px; bottom: 10px; width: 10px; height: 10px; border-radius: 3px; background: var(--wrong); }
 .th-name { font-size: 15px; font-weight: 700; line-height: 1.2; padding-right: 28px; overflow-wrap: anywhere; }
-.th-anim { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--text-3); margin-top: -4px; padding-right: 24px; }
+.th-anim { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--text-3); margin-top: -4px; min-width: 0; white-space: nowrap; }
+.th-anim .icon { flex: none; }
+.th-anim > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .th-check { position: absolute; top: -6px; left: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--fill); color: var(--on-fill); display: none; place-items: center; z-index: 3; box-shadow: 0 0 0 2px var(--bg); font-size: 15px; }
 .th-tile[aria-pressed="true"] .th-check { display: grid; }
-.th-more { position: absolute; right: -10px; top: 80px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); display: grid; place-items: center; padding: 0; font-size: 20px; }
+.th-more { position: absolute; right: -10px; top: 74px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); display: grid; place-items: center; padding: 0; font-size: 20px; }
 .th-more:hover { background: var(--surface-2); }
 .th-new { display: grid; place-items: center; align-content: center; gap: 4px; height: 78px; width: 100%; border-radius: 14px; border: 1.5px dashed var(--line-strong); background: transparent; color: var(--text-2); font-weight: 700; font-size: 14px; }
 .th-ghead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -281,7 +288,6 @@ textarea.th-field { height: 96px; min-height: 0; resize: none; font-size: 14px; 
 .th-note { font-size: 13px; color: var(--text-3); margin: 4px 4px 16px; line-height: 1.4; }
 .th-speed { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 13px; color: var(--text-2); }
 .th-speed input { flex: 1; min-width: 0; accent-color: var(--text); height: 2rem; cursor: pointer; }
-.th-player { width: fit-content; margin-bottom: 12px; }
 .th-pv[data-player="docked"] .th-p-player { margin: 0 -12px; border-radius: 0; border-block: var(--bw) solid var(--line); }
 .th-pv:not([data-player="docked"]) .th-p-player { border: var(--bw) solid var(--line-strong); }
 
@@ -315,6 +321,8 @@ input[type].th-pk-hex { width: 120px; height: 40px; font-weight: 700; letter-spa
 
 /* upright phone and tablet: the preview stays on top, the picker is a sheet at the bottom that leaves it visible */
 .th-ed[data-kind="phone"] .th-ed-preview { --pv-s: 0.6; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 60px); z-index: 5; background: var(--bg); padding-bottom: 12px; }
+/* while the name is typed the preview lets go: pinned, it would cover the field over the keyboard */
+.th-ed[data-kind="phone"]:has(.th-label input:focus) .th-ed-preview { position: static; }
 .th-ed[data-kind="phone"][data-picking] .th-ed-body { padding-bottom: 440px; }
 .th-pksheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line-strong); border-radius: 20px 20px 0 0; padding: 14px 20px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px oklch(0 0 0 / 0.25); max-height: calc(100dvh - 390px); min-height: 280px; overflow-y: auto; }
 .th-pksheet .th-pk { gap: 10px; }

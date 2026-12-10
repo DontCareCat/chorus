@@ -177,6 +177,9 @@ export const en = {
     night: "Night",
     nightHelp: "When the system is dark",
     sideNow: (help: string) => `${help}. A tap on a theme sets this one now.`,
+    player: "Player bar in a game",
+    floating: "Floating",
+    docked: "Docked",
     moving: "Moving effects",
     movingHelp: "Animated borders and backgrounds of themes that have them.",
     builtin: "Built in",
@@ -246,8 +249,8 @@ export const en = {
       tones: "Tones",
       light: "Light",
       dark: "Dark",
-      everything: "Everything at once",
-      pick: "Pick a colour below to see where it goes",
+
+
       showAll: "Show all",
       auto: "Auto",
       every: "Every colour",
@@ -268,9 +271,9 @@ export const en = {
       speed: "Speed",
       slower: "Slower",
       faster: "Faster",
-      player: "Player bar in a game",
-      floating: "Floating",
-      docked: "Docked",
+
+
+
       reduced: "Effects stop when your device asks for less motion, and in a game the background stays still.",
       leaveTitle: "Save your theme?",
       leaveBody: (name: string) => `You changed “${name}”. Saving also puts it to use.`,

@@ -35,7 +35,7 @@ export function ThemeTile({ theme, on, fx, onTap, onMore }: { theme: Theme; on: 
       <button type="button" className="th-tile" aria-pressed={on} aria-label={on ? `${theme.name}, ${t.inUse}` : theme.name} onClick={onTap} data-theme-tile={theme.id}>
         <Swatch theme={theme} fx={fx} />
         <span className="th-name">{theme.name}</span>
-        {anim && <span className="th-anim"><Icon name="radar" />{anim}</span>}
+        {anim && <span className="th-anim"><Icon name="radar" /><span>{anim}</span></span>}
         <span className="th-check"><Icon name="check" /></span>
       </button>
       <button type="button" className="th-more" aria-label={t.more(theme.name)} aria-haspopup="menu" onClick={(e) => onMore(e.currentTarget)}><Icon name="more" /></button>

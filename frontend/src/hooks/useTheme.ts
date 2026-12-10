@@ -6,9 +6,9 @@ import { api } from "../services/api";
 import type { ThemeDto } from "../services/api";
 import { BUILTIN, PRESETS } from "../themes/presets";
 import { cssBlock, isHex, speedOf, speedVars, tokens } from "../themes/theme";
-import type { Theme, ThemeData } from "../themes/theme";
+import type { PlayerStyle, Theme, ThemeData } from "../themes/theme";
 
-export const KEYS = { theme: "chorus-theme", night: "chorus-theme-night", fx: "chorus-fx", cache: "chorus-themes-cache", paint: "chorus-theme-paint" } as const;
+export const KEYS = { theme: "chorus-theme", night: "chorus-theme-night", fx: "chorus-fx", player: "chorus-player", cache: "chorus-themes-cache", paint: "chorus-theme-paint" } as const;
 
 export interface ThemeState {
   /** the person's choice; with Match the system, `day` and `night` are the two */
@@ -16,6 +16,8 @@ export interface ThemeState {
   day: string;
   night: string;
   fx: boolean;
+  /** the game's player bar: this device's choice, whatever the theme */
+  player: PlayerStyle;
   /** why this device keeps the moving effects still, if it does */
   paused: "motion" | "power" | null;
   custom: Theme[];
@@ -70,15 +72,15 @@ function build(custom: Theme[]): ThemeState {
   const id = c.match ? (systemDark() ? c.night : c.day) : c.day;
   const known = [...BUILTIN, ...PRESETS, ...custom].some((t) => t.id === id);
   // a theme of your own that this device has not heard of yet (the list is on its way): keep the colours it was last painted with
-  return { ...c, fx: read(KEYS.fx) !== "0", paused: powerSave ? "power" : reducedMotion() ? "motion" : null, custom, theme: known ? findTheme(id, custom) : findTheme(c.match && !systemDark() ? "light" : "dark", custom) };
+  return { ...c, fx: read(KEYS.fx) !== "0", player: read(KEYS.player) === "docked" ? "docked" : "floating", paused: powerSave ? "power" : reducedMotion() ? "motion" : null, custom, theme: known ? findTheme(id, custom) : findTheme(c.match && !systemDark() ? "light" : "dark", custom) };
 }
 
 interface Paint { id: string; base: string; css: string; fxb: string; fxg: string; vars: Record<string, string>; on: string; player: string }
-function paintOf(t: Theme, fx: boolean): Paint {
+function paintOf(t: Theme, fx: boolean, player: PlayerStyle): Paint {
   const own = t.id !== "dark" && t.id !== "light";
   return {
     id: t.id, base: t.base, css: own ? cssBlock(":root[data-theme-id]", tokens(t)) : "",
-    fxb: fx ? t.effects.border : "none", fxg: fx ? t.effects.background : "none", vars: speedVars(t.effects.speed), on: t.effects.on.join(" "), player: t.effects.player,
+    fxb: fx ? t.effects.border : "none", fxg: fx ? t.effects.background : "none", vars: speedVars(t.effects.speed), on: t.effects.on.join(" "), player,
   };
 }
 
@@ -112,12 +114,12 @@ function apply(s: ThemeState, fade = false): void {
     clearTimeout(fadeTimer);
     fadeTimer = setTimeout(() => html.classList.remove("theme-fade"), 300);
   }
-  put(paintOf(s.theme, s.fx));
+  put(paintOf(s.theme, s.fx, s.player));
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tokens(s.theme).bg!);
   const day = findTheme(s.day, s.custom), night = findTheme(s.night, s.custom);
   const known = (id: string) => [...BUILTIN, ...PRESETS, ...s.custom].some((t) => t.id === id);
   // what index.html paints before the app has loaded (one entry for each side of the system's setting)
-  if (known(s.day) && (!s.match || known(s.night))) write(KEYS.paint, JSON.stringify({ light: paintOf(day, s.fx), dark: paintOf(s.match ? night : day, s.fx) }));
+  if (known(s.day) && (!s.match || known(s.night))) write(KEYS.paint, JSON.stringify({ light: paintOf(day, s.fx, s.player), dark: paintOf(s.match ? night : day, s.fx, s.player) }));
 }
 
 let state: ThemeState | null = null;
@@ -145,7 +147,7 @@ export function startThemes(): void {
   watching = true;
   for (const q of ["(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"]) window.matchMedia?.(q).addEventListener?.("change", refresh);
   document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("fx-paused", document.hidden));
-  window.addEventListener("storage", (e) => { if (e.key === KEYS.theme || e.key === KEYS.night || e.key === KEYS.fx || e.key === KEYS.cache) set(build(cached())); });
+  window.addEventListener("storage", (e) => { if (e.key === KEYS.theme || e.key === KEYS.night || e.key === KEYS.fx || e.key === KEYS.player || e.key === KEYS.cache) set(build(cached())); });
 }
 /** For tests: forget what has been read from storage. */
 export function resetThemes(): void {
@@ -187,6 +189,11 @@ export function setMatch(on: boolean): void {
 }
 export function setFx(on: boolean): void {
   write(KEYS.fx, on ? null : "0");
+  refresh();
+}
+
+export function setPlayer(style: PlayerStyle): void {
+  write(KEYS.player, style === "docked" ? style : null);
   refresh();
 }
 
