@@ -1,4 +1,6 @@
 // Records the What's new clips (design guide section 31): 540x1170 H.264 without sound plus a WebP poster, in the Dark theme.
+// back.mp4 and name-field.webp show the phone app (the system back gesture, the keyboard): recorded on the emulator with
+// `adb shell screenrecord` / `screencap`, cut to 1080x2340 and scaled to 540x1170.
 // Run against a fresh isolated server with the built frontend; needs ffmpeg and sqlite3. The last still shows the pop-up itself, so
 // build once more after the first run and run it again.
 //   CHORUS_URL=http://localhost:18311/ DB_PATH=<data>/app.db OUT=frontend/public/whatsnew/<version> node frontend/e2e/record-whatsnew.cjs

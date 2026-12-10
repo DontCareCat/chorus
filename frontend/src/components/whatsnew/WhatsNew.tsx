@@ -108,7 +108,9 @@ export function WhatsNew({ release, earlier, onClose }: Props) {
   useEffect(() => {
     const release2 = holdDialogOpen();
     const before = document.activeElement as HTMLElement | null;
-    nextButton.current?.focus();
+    // with a mouse or keyboard the next step is ready; on a touch screen a ring round Next would only be noise
+    if (window.matchMedia?.("(pointer: coarse)").matches) box.current?.focus();
+    else nextButton.current?.focus();
     return () => { release2(); before?.focus?.(); };
   }, []);
   const state = useRef({ i, view });
@@ -260,7 +262,7 @@ export function WhatsNew({ release, earlier, onClose }: Props) {
 
   return (
     <div className="wn-scrim" data-shape={shape} data-state={closing ? "closing" : "open"} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="wn" data-shape={shape} data-view={view} role="dialog" aria-modal="true" aria-label={t.name} ref={box} onClick={(e) => e.stopPropagation()}>
+      <div className="wn" data-shape={shape} data-view={view} role="dialog" aria-modal="true" aria-label={t.name} ref={box} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         {phone && <button type="button" className="wn-handle" aria-label={t.close} {...pullProps} onClick={close}><i aria-hidden="true" /></button>}
         {head}
         {view === "pages" ? <div className="wn-body">{pages}{foot}</div> : view === "list" ? listBody : oldBody}

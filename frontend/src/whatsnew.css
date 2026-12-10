@@ -130,3 +130,4 @@
 }
 button.srow[data-kind="nav"] { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; text-align: left; }
 .srow-value { color: var(--text-2); font-size: 15px; font-variant-numeric: tabular-nums; }
+.wn:focus { outline: none; }
