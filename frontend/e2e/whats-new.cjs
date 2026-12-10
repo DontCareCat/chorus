@@ -75,6 +75,8 @@ const seed = (version) => {
   await page.keyboard.press("Escape"); await page.waitForSelector(".wn", { state: "detached" });
   await page.reload(); await page.waitForTimeout(1800);
   ok((await page.locator(".wn").count()) === 0, "and not again");
+  await page.evaluate(() => localStorage.setItem("chorus-app-version", "0.5.0-beta.9")); await page.reload(); await page.waitForTimeout(1800);
+  ok((await page.locator(".wn").count()) === 0, "nor on a later build of the same release");
   await page.goto(B + "#/settings"); await page.waitForSelector(".wn-pill");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/wn-beta-pill.png` });
   await browser.close();

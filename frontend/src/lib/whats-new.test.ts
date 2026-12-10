@@ -16,13 +16,11 @@ describe("when What's new opens by itself", () => {
     expect(shouldAutoOpen("0.7.0", "web", null, releases)).toBe(true);
     expect(shouldAutoOpen("0.7.0", "web", "0.7.0", releases)).toBe(false);
   });
-  it("opens once on each beta too, so an update can be tried", () => {
-    expect(shouldAutoOpen("0.7.0-beta.1", "web", null, releases)).toBe(true);
-    expect(shouldAutoOpen("0.7.0-beta.1", "web", "0.7.0-beta.1", releases)).toBe(false);
-    expect(shouldAutoOpen("0.7.0-beta.2", "web", "0.7.0-beta.1", releases)).toBe(true);
-  });
-  it("opens again at the full release after it was previewed in the beta", () => {
-    expect(shouldAutoOpen("0.7.0", "web", "0.7.0-beta.1", releases)).toBe(true);
+  it("opens once per release, on a beta too, and not again on later builds of it", () => {
+    expect(shouldAutoOpen("0.7.0-beta.1", "web", "0.6.0", releases)).toBe(true);
+    expect(shouldAutoOpen("0.7.0-beta.2", "web", "0.7.0", releases)).toBe(false);
+    expect(shouldAutoOpen("0.7.0", "web", "0.7.0", releases)).toBe(false);
+    expect(shouldAutoOpen("0.7.0-beta.2", "web", "0.7.0-beta.1", releases)).toBe(true); // what the first beta of 0.5.0 stored
   });
   it("shows only the newest release's items after skipped releases; the others are under Earlier updates", () => {
     expect(releaseFor("0.7.0", "web", releases)!.items.map((i) => i.id)).toEqual(["a"]);

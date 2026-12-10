@@ -28,7 +28,7 @@ import { SKIP_KEY, DEFAULT_SERVICE } from "../components/LyricsSourceWindow";
 import { ANDROID } from "../lib/platform";
 import { onServer, useSeen } from "../lib/seen";
 import { noAutofill } from "../lib/noAutofill";
-import { appVersion, neverSince } from "../lib/whats-new";
+import { appVersion, baseVersion, neverSince } from "../lib/whats-new";
 import { notify } from "../lib/notice";
 import { paths } from "../router";
 import type { QueueLevel } from "../lib/queue";
@@ -122,7 +122,7 @@ export function SetupPage() {
 
   const finish = (skipped: boolean) => {
     const version = appVersion();
-    if (first.current) write({ setup: version, seen: version, since: neverSince(version) });
+    if (first.current) write({ setup: version, seen: baseVersion(version), since: neverSince(baseVersion(version)) });
     else write({ setup: version });
     // the Online step stood in for the lyrics window; skipped, the window comes back at the next start
     try { sessionStorage.setItem(SKIP_KEY, "1"); } catch { /* it then asks right away: harmless */ }

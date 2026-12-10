@@ -4,7 +4,7 @@ import { api } from "../services/api";
 import type { UserDto } from "../services/api";
 import { ANDROID, PLATFORM } from "../lib/platform";
 import { onServer, PENDING_KEY, switchedOff, useSeen, USED_BEFORE } from "../lib/seen";
-import { appVersion, nextSince, releaseFor, shouldAutoOpen } from "../lib/whats-new";
+import { appVersion, baseVersion, nextSince, releaseFor, shouldAutoOpen } from "../lib/whats-new";
 import { closeWhatsNew, openWhatsNew, useWhatsNewOpen } from "../lib/whats-new-open";
 import type { Route } from "../router";
 
@@ -46,7 +46,7 @@ export function useOnboarding(route: Route, user: UserDto | null, ready: boolean
 
   useEffect(() => { // the first start on a release: the Settings pill's 14 days begin
     if (!ready || seen.setup === null || !releaseFor(version, PLATFORM)) return;
-    const since = nextSince(version, seen.since, new Date());
+    const since = nextSince(baseVersion(version), seen.since, new Date());
     if (since) write({ since });
   }, [ready, seen.setup, seen.since, version, write]);
 
@@ -63,7 +63,7 @@ export function useOnboarding(route: Route, user: UserDto | null, ready: boolean
   }, [ready, open, askSource, seen.setup, seen.seen, route.name, version]);
 
   useEffect(() => { // opened (however it was): seen
-    if (open && ready && seen.seen !== version) write({ seen: version });
+    if (open && ready && seen.seen !== baseVersion(version)) write({ seen: baseVersion(version) });
   }, [open, ready, seen.seen, version, write]);
   useEffect(() => { if (open && (route.name === "game" || route.name === "setup" || route.name === "login")) closeWhatsNew(); }, [open, route.name]);
 

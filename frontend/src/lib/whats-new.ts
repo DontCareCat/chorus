@@ -26,10 +26,11 @@ export function earlierReleases(version: string, platform: Platform, releases: r
   return releases.slice(at + 1).map((r) => forPlatform(r, platform)).filter((r) => r.items.length > 0);
 }
 
-/** Whether the pop-up opens by itself: the first start on a version that has something to say and has not been opened. Betas count,
-    so an update can be tried; the full release (another version string) opens it once more. */
+/** Whether the pop-up opens by itself: the first start with a What's new that has not been opened. `seen` names the release
+    (x.y.z), so later builds of it stay quiet; it opens again when the releases file gets a new one. */
 export function shouldAutoOpen(version: string, platform: Platform, seen: string | null, releases: readonly Release[] = RELEASES): boolean {
-  return releaseFor(version, platform, releases) !== null && seen !== version;
+  const r = releaseFor(version, platform, releases);
+  return r !== null && seen !== r.version;
 }
 
 /** The new "<version>@<time>" when this is the first start on the version, otherwise null. */

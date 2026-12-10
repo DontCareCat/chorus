@@ -13,8 +13,8 @@ export function WhatsNewPill() {
   const { fx, paused } = useThemes();
   const version = appVersion();
   const release = releaseFor(version, PLATFORM);
-  if (!release || !pillShown(version, PLATFORM, seen.since, new Date())) return null;
-  const opened = seen.seen === version;
+  if (!release || !pillShown(baseVersion(version), PLATFORM, seen.since, new Date())) return null;
+  const opened = seen.seen === baseVersion(version);
   return (
     <div className="wn-pill-row">
       <button type="button" className="wn-pill" data-new={!opened} data-still={!fx || paused !== null || undefined} onClick={openWhatsNew}>

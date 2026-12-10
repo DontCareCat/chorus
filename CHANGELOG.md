@@ -1,7 +1,7 @@
 # Changelog
 
 ## Beta 0.5.0-beta.2: What's new opens after an update, Google Drive connects inside the guide
-- What's new opens by itself on the first start of each new version, betas included (the first beta opened it for full releases only).
+- What's new opens by itself on the first start after an update that brings notes not seen yet, betas included; later builds with the same notes stay quiet.
 - Setup guide, Music step: Google Drive sync is set up right there (sign-in, sync password), no trip to Settings.
 - Tests: e2e `setup-sync.cjs`.
 

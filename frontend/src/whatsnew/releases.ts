@@ -2,7 +2,8 @@
    public/whatsnew/<version>/, copied to the phone app with the rest). At a release: bump APP_VERSION (the phone app's versionName
    says the same), add the entry on top and take the media out of the one before. */
 
-/** The version this build is. A full release is x.y.z; What's new opens by itself once on each new version. */
+/** The version this build is. A full release is x.y.z; What's new opens by itself once per entry below (not per build): add or
+    change an entry only when Ye asks for it, at a major release or on request. */
 export const APP_VERSION = "0.5.0-beta.2";
 
 export type Platform = "web" | "android";
