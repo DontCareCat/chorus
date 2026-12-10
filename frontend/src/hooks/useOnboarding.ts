@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import type { UserDto } from "../services/api";
 import { ANDROID, PLATFORM } from "../lib/platform";
-import { onServer, switchedOff, useSeen, USED_BEFORE } from "../lib/seen";
+import { onServer, PENDING_KEY, switchedOff, useSeen, USED_BEFORE } from "../lib/seen";
 import { appVersion, nextSince, releaseFor, shouldAutoOpen } from "../lib/whats-new";
 import { closeWhatsNew, openWhatsNew, useWhatsNewOpen } from "../lib/whats-new-open";
 import type { Route } from "../router";
@@ -30,10 +30,11 @@ export function useOnboarding(route: Route, user: UserDto | null, ready: boolean
     if (!pending) { setNeedsGuide(false); return; }
     if (onServer(user)) { setNeedsGuide(true); return; }
     if (USED_BEFORE) { write({ setup: BEFORE_GUIDE }); return; }
-    if (!ANDROID) { setNeedsGuide(true); return; }
+    const guide = () => { try { localStorage.setItem(PENDING_KEY, "1"); } catch { /* this visit only */ } setNeedsGuide(true); };
+    if (!ANDROID) { guide(); return; }
     let live = true;
     Promise.all([api.songs(), api.myGames()]).then(
-      ([songs, games]) => { if (!live) return; if (songs.length > 0 || games.length > 0) write({ setup: BEFORE_GUIDE }); else setNeedsGuide(true); },
+      ([songs, games]) => { if (!live) return; if (songs.length > 0 || games.length > 0) write({ setup: BEFORE_GUIDE }); else guide(); },
       () => { if (live) write({ setup: BEFORE_GUIDE }); },
     );
     return () => { live = false; };

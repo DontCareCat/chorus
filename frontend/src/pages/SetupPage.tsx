@@ -178,7 +178,7 @@ export function SetupPage() {
 
   if (shape === "phone") {
     return (
-      <div className="su" data-shape="phone">
+      <div className="su" data-shape="phone" data-back={at > 0 || undefined}>
         <header className="su-head">
           {at > 0 ? <button type="button" className="su-ib" aria-label={t.back} onClick={() => goto(at - 1)}><Icon name="arrowBack" /></button> : <span className="su-pad" />}
           {midAt >= 0 ? <div className="su-segs" role="img" aria-label={eyebrow}>{mid.map((n, k) => <i key={n} data-on={k <= midAt} />)}</div> : <span className="su-flex" />}
@@ -190,7 +190,7 @@ export function SetupPage() {
     );
   }
   return (
-    <div className="su" data-shape={shape}>
+    <div className="su" data-shape={shape} data-back={at > 0 || undefined}>
       <div className="su-card-frame">
         <aside className="su-side">
           <div className="su-brand"><span className="bars" aria-hidden="true"><i /><i /><i /></span><b>{t.title}</b></div>

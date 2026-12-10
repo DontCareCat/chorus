@@ -13,6 +13,8 @@ const KEYS = { seen: "chorus-whats-new-seen", since: "chorus-whats-new-since", s
 const FIELDS = { seen: "whats_new_seen", since: "whats_new_since", setup: "setup_done" } as const;
 /** Written by the app itself at every start: they do not show that anybody used it before. */
 const OWN = new Set(["chorus-theme-paint", "chorus-themes-cache", "chorus-app-version", "chorus-setup-off"]);
+/** Set while a first visit's guide is not finished: what the guide itself saves must not make the next start look like a later one. */
+export const PENDING_KEY = "chorus-setup-pending";
 
 const read = (key: string): string | null => {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -21,6 +23,7 @@ const read = (key: string): string | null => {
 /** Whether this browser or phone held anything of Chorus's before this start (read when the app loads, before it writes). */
 export const USED_BEFORE: boolean = (() => {
   try {
+    if (localStorage.getItem(PENDING_KEY)) return false;
     return Object.keys(localStorage).some((k) => /^chorus[-_]/.test(k) && !OWN.has(k)) || /(^|; )chorus_(?!session)/.test(document.cookie);
   } catch { return false; }
 })();
