@@ -1526,7 +1526,7 @@ button.queue-bar-face { cursor: pointer; }
 .srow[data-kind="folders"] .folder-list li { padding: 8px 0; }
 .srow[data-kind="folders"] .srow-field { margin-top: 0; }
 .settings-body .segmented { background: var(--surface-2); }
-.settings-layout[data-phone] .srow:not([data-kind="switch"], [data-kind="account"], [data-kind="users"], [data-kind="folders"], [data-kind="note"], [data-kind="status"], [data-kind="progress"], [data-kind="devices"], [data-kind="quota"], [data-kind="code"]) > :not(.srow-text) { grid-column: 1 / -1; justify-self: start; }
+.settings-layout[data-phone] .srow:not([data-kind="switch"], [data-kind="nav"], [data-kind="account"], [data-kind="users"], [data-kind="folders"], [data-kind="note"], [data-kind="status"], [data-kind="progress"], [data-kind="devices"], [data-kind="quota"], [data-kind="code"]) > :not(.srow-text) { grid-column: 1 / -1; justify-self: start; }
 .settings-layout[data-phone] .srow[data-kind="choice"] > .srow-control, .settings-layout[data-phone] .srow[data-kind="text"] > .srow-field { justify-self: stretch; }
 .settings-layout[data-phone] .srow-actions { justify-content: flex-start; }
 .settings-layout[data-phone] .srow[data-kind="switch"] { align-items: start; }
@@ -1886,6 +1886,8 @@ button.queue-bar-face { cursor: pointer; }
 .srow[data-kind="nav"] small { text-decoration: none; }
 .srow[data-kind="nav"]:hover { background: var(--surface-2); }
 .srow[data-kind="nav"] .chev { color: var(--text-3); font-size: 20px; display: grid; }
+/* a row that opens something: what it says about itself and the chevron stay on the title's line, also on phones; the title wraps before them */
+.srow-end { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--text-2); }
 .srow[data-kind="password"] { grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 14px; align-items: start; }
 .srow[data-kind="password"] > .drive-tile { align-self: center; }
 .pw-body { grid-column: 1 / -1; display: grid; gap: 14px; padding-left: 60px; max-width: 480px; }

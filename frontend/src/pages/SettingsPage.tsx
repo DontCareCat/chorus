@@ -296,7 +296,7 @@ export function SettingsPage() {
         {releaseFor(appVersion(), PLATFORM) && (
           <button type="button" className="srow" data-kind="nav" onClick={openWhatsNew}>
             <div className="srow-text"><strong>{en.whatsNew.aboutRow}</strong></div>
-            <span className="srow-value">{baseVersion(appVersion())}</span><span className="chev"><Icon name="chevronRight" /></span>
+            <span className="srow-end"><span className="srow-value">{baseVersion(appVersion())}</span><span className="chev"><Icon name="chevronRight" /></span></span>
           </button>
         )}
         <ActionRow title={en.whatsNew.guideRow}><a className="btn secondary small" href={paths.setup()}>{en.whatsNew.runAgain}</a></ActionRow>

@@ -59,6 +59,8 @@ const seed = (version) => {
     await page.goto(B + "#/settings"); await page.waitForSelector(".wn-pill");
     ok((await page.getAttribute(".wn-pill", "data-new")) === "false", "the pill stays, without the shimmer once opened");
     await fits("08-pill");
+    const row = await page.evaluate(() => { const r = document.querySelector('#settings-about .srow[data-kind="nav"]'); const mid = (e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; }; return Math.abs(mid(r.querySelector("strong")) - mid(r.querySelector(".chev"))); });
+    ok(row < 2, "Settings > About: the What's new chevron is on the title's line");
     await page.click(".wn-pill"); await page.waitForSelector(".wn");
     await page.click('.wn button[aria-label="Close"]'); await page.waitForSelector(".wn", { state: "detached" });
     ok(true, "the pill opens it again, the cross closes it");
