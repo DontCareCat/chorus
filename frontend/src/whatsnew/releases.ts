@@ -4,7 +4,7 @@
 
 /** The version this build is. A full release is x.y.z; What's new opens by itself once per entry below (not per build): add or
     change an entry only when Ye asks for it, at a major release or on request. */
-export const APP_VERSION = "0.5.0-beta.2";
+export const APP_VERSION = "0.5.0-beta.3";
 
 export type Platform = "web" | "android";
 export interface Media { kind: "video" | "image"; src: string; poster?: string }

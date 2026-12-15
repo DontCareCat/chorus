@@ -1,5 +1,11 @@
 # Changelog
 
+## Beta 0.5.0-beta.3: lyrics come back on a new device
+- A new or reinstalled device takes the lines of synced LRCLIB lyrics from the backups in Drive, and only then asks the lyrics service (by id).
+- Nothing is looked up in the background for songs whose lyrics are on their way from sync (on a phone, also files not yet read); "Look up missing lyrics" still does.
+- A restore fills lyrics that were waiting without their lines.
+- Settings > About: the What's new chevron stays on the title's line on phones and tablets.
+
 ## Beta 0.5.0-beta.2: What's new opens after an update, Google Drive connects inside the guide
 - What's new opens by itself on the first start after an update that brings notes not seen yet, betas included; later builds with the same notes stay quiet.
 - Setup guide, Music step: Google Drive sync is set up right there (sign-in, sync password), no trip to Settings.

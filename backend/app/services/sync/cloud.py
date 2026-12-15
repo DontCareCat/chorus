@@ -21,7 +21,7 @@ from app.services.sync import audio, crypto, secrets
 from app.services.sync.apply import apply_state
 from app.services.sync.export import build_state
 from app.services.sync.google import SCOPES, AuthError, Drive, GoogleError, OAuth, Tokens  # noqa: F401
-from app.services.sync.lyrics_fetch import pending_ids
+from app.services.sync.lyrics_fetch import fill_from_backup, pending_ids
 from app.services.sync.merge import merge_states
 from app.services.settings import RuntimeSettings
 from app.services.sync.hlc import format_stamp
@@ -264,6 +264,35 @@ def stamp_legacy(session: Session, user: User) -> None:
         session.info.pop("sync_no_track", None)
 
 
+# ---------- lyrics lines out of the backups ----------
+BACKUPS_SEARCHED = 6
+_searched: set[tuple[str, str, int]] = set()  # (device, backup file, lyrics row) already looked at: a backup never changes
+
+
+def fill_from_backups(session: Session, st: SyncState, drive: Drive) -> int:
+    """A device file names an LRCLIB choice by its id only; the backups carry the lines. The newest ones are read for what is still missing."""
+    ids = pending_ids(session)
+    if not ids:
+        return 0
+    done = 0
+    session.commit()
+    for b in list_backups(drive)[:BACKUPS_SEARCHED]:
+        keys = {(st.device_name, b["id"], i) for i in ids}
+        if keys <= _searched:
+            continue
+        try:
+            doc = json.loads(_open(st, drive.get_media(b["id"])))
+        except (OSError, EOFError, ValueError, crypto.BadFile, crypto.OtherKey):
+            continue
+        if isinstance(doc, dict):
+            done += fill_from_backup(session, doc, ids)
+        _searched.update(keys)
+        ids = pending_ids(session)
+        if not ids:
+            break
+    return done
+
+
 # ---------- the round ----------
 @dataclass
 class RoundResult:
@@ -322,10 +351,11 @@ def run_round(session: Session, user: User, drive: Drive, fetch_lyrics: Callable
         if res.games_waiting:  # some games wait for lyrics that are not here yet: the files are read again next round
             for r in remotes:
                 marks[r["deviceId"]] = pulled_marks.get(r["deviceId"], "")
+    out.lyrics_filled = fill_from_backups(session, st, drive)  # first from the backups in Drive, which hold the lines: no service is asked for those
     if fetch_lyrics:  # lyrics another device chose arrive as an id: the lines are fetched here (this also catches up after a restore, or a lyrics service set later)
         ids = pending_ids(session)
         if ids:
-            out.lyrics_filled = fetch_lyrics(session, ids)
+            out.lyrics_filled += fetch_lyrics(session, ids)
     st = ensure_state(session, user)
     st.last_pull = json.dumps(marks)
     session.commit()  # (before the upload: SQLite would otherwise keep its write lock for the whole of it)

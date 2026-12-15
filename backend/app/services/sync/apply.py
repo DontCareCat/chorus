@@ -116,6 +116,9 @@ def _apply_lyrics(session: Session, merged: dict, current: dict, songs: dict[str
             if "lines" in rec and rec["lines"] is not None:
                 row.lines = [LyricLine(sequence=i, start_time=s, end_time=e, text=t) for i, (s, e, t) in enumerate(rec["lines"])]
             session.add(row)
+        elif not row.lines and rec.get("lines"):  # chosen before without its lines (a device file names it by id only); this copy (a backup) has them
+            row.lines = [LyricLine(sequence=i, start_time=s, end_time=e, text=t) for i, (s, e, t) in enumerate(rec["lines"])]
+            row.is_synced = rec["is_synced"]
         row.sync_updated_at = rec["updated_at"]
         if row.lines:  # the choice can be played: it takes over from the lyrics before it
             for r in rows:

@@ -11,6 +11,8 @@ from app.core.config import settings as env
 from app.db.models import DictionaryEntry, Game, Lyrics, Playlist, PlaylistSong, Song, SongSource, SyncState
 from app.db.models.types import utcnow
 from app.services.sync import audio, cloud, crypto, google, secrets
+from app.services.sync import backup as backup_service
+from app.services.sync.lyrics_fetch import awaiting_sync
 from app.services.sync.runner import SyncRunner
 from app.services.sync.track import change_listeners
 from tests.fake_drive import FakeGoogle
@@ -503,3 +505,43 @@ def test_backup_download_and_delete_use_the_key(world):
     with pytest.raises(AppError) as e:
         cloud.delete_backup(d, "nope")
     assert e.value.code == "backup_not_found"
+
+
+def test_a_new_device_takes_the_lines_from_a_backup_and_looks_nothing_up(world):
+    fake, a, b = world
+    link(fake, a, "A"), link(fake, b, "B")
+    a.lyrics(a.song())
+    rnd(fake, a)
+    cloud.create_backup(a.session, a.user, drive_of(fake, a), auto=True)
+
+    def fetch(session, ids):
+        raise AssertionError("the lyrics service is not asked")
+
+    r = rnd(fake, b, fetch_lyrics=fetch)
+    s = by_hash(b, HASH_A)
+    assert r.lyrics_filled == 1
+    assert [(l.text) for o in s.lyrics if o.is_active for l in o.lines] == ["Du hast", "mich gefragt"]
+    assert s.lyrics_status.value == "found"
+
+
+def test_nothing_is_looked_up_for_a_song_whose_lyrics_come_from_sync(world):
+    fake, a, b = world
+    link(fake, a, "A"), link(fake, b, "B")
+    a.lyrics(a.song())
+    rnd(fake, a)
+    rnd(fake, b)  # no backup and no lyrics service: the choice waits without its lines
+    assert awaiting_sync(b.session, by_hash(b, HASH_A))
+    assert not awaiting_sync(b.session, b.song(HASH_B, title="Ohne dich"))
+
+
+def test_a_restore_fills_a_choice_that_has_no_lines_yet(world):
+    fake, a, b = world
+    link(fake, a, "A"), link(fake, b, "B")
+    a.lyrics(a.song())
+    rnd(fake, a)
+    doc = json.loads(json.dumps(backup_service.export_backup(a.session, a.user)))
+    rnd(fake, b)
+    assert not any(o.lines for o in by_hash(b, HASH_A).lyrics)
+    backup_service.restore_backup(b.session, b.user, doc)
+    s = by_hash(b, HASH_A)
+    assert [len(o.lines) for o in s.lyrics if o.is_active] == [2]

@@ -277,7 +277,7 @@ def retry_lyrics(
 ):
     """Look for lyrics again, in the background: for the given songs, or (no `ids`) for every song that has none yet
     because the first try found nothing or never finished (a big import can hit the service's limits)."""
-    query = select(Song.id).where(Song.removed.is_(False), Song.lyrics_status.in_([LyricsStatus.not_found, LyricsStatus.pending]))
+    query = select(Song.id).where(Song.removed.is_(False), Song.lyrics_status.in_([LyricsStatus.not_found, LyricsStatus.pending]), Song.source != SongSource.cloud)
     if body.ids is not None:
         query = select(Song.id).where(Song.removed.is_(False), Song.id.in_(body.ids), Song.lyrics_status != LyricsStatus.found)
     ids = list(session.scalars(query))
