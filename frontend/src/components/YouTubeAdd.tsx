@@ -4,16 +4,13 @@ import { noAutofill } from "../lib/noAutofill";
 import { readClipboardText } from "../lib/clipboard";
 import { ClearableInput } from "./ClearableInput";
 import { Icon } from "./Icon";
-import { classifyInput, cleanInput, spotifyKey, youtubeSearchUrl, isTopicChannel, parsePlaylistId, youtubeThumb } from "../lib/youtube-add";
-import { SpotifyPlaylistImport } from "./SpotifyPlaylistImport";
-import { SpotifyTrackImport } from "./SpotifyTrackImport";
+import { classifyInput, cleanInput, youtubeSearchUrl, isTopicChannel, parsePlaylistId, youtubeThumb } from "../lib/youtube-add";
+import { SpotifyNotice } from "./SpotifyNotice";
 import { TrackListImport } from "./TrackListImport";
 import { YouTubePlaylistImport } from "./YouTubePlaylistImport";
 import { api, ApiError } from "../services/api";
 import type { SongDto, YouTubePreviewDto } from "../services/api";
 
-/** Spotify playlists are on hold (one song at a time is too slow, and a playlist cannot be finished here yet): the flow is kept, switched off. */
-const SPOTIFY_PLAYLISTS = false;
 const CHECK_DELAY = 400; // ms after the last keystroke; a paste checks at once
 
 type Check = { state: "idle" } | { state: "checking" } | { state: "ready"; preview: YouTubePreviewDto } | { state: "error"; message: string };
@@ -105,12 +102,9 @@ export function YouTubeAdd({ phone, onAdded, onShow, onPlaylistAdded }: { phone:
         {kind === "search" && <small>{en.library.ytSearchHint(link.trim())}</small>}
         {kind === "search" && <div style={{ marginTop: 8 }}><button type="submit" className="btn inverse">{en.library.ytSearch}</button></div>}
       </label>
-      {kind === "spotifyTrack" && <SpotifyTrackImport key={spotifyKey(link)} link={cleanInput(link)} onShow={onShow} />}
-      {kind === "spotify" && (SPOTIFY_PLAYLISTS
-        ? <SpotifyPlaylistImport key={spotifyKey(link)} link={cleanInput(link)} onDone={() => onPlaylistAdded?.()} onPaste={() => setListOpen(true)} />
-        : <p className="muted" role="status">{en.library.spOnHold}</p>)}
-      {listOpen && <TrackListImport spotify={kind === "spotify"} onMade={() => onPlaylistAdded?.()} />}
-      {!listOpen && kind !== "playlist" && (kind !== "spotify" || !SPOTIFY_PLAYLISTS) && kind !== "spotifyTrack" && <div><button type="button" className="link-btn" onClick={() => setListOpen(true)}>{en.library.tlOpen}</button></div>}
+      {kind === "spotify" && <SpotifyNotice />}
+      {listOpen && <TrackListImport onMade={() => onPlaylistAdded?.()} />}
+      {!listOpen && kind !== "playlist" && kind !== "spotify" && <div><button type="button" className="link-btn" onClick={() => setListOpen(true)}>{en.library.tlOpen}</button></div>}
       {playlistId && <YouTubePlaylistImport key={playlistId} listId={playlistId} onAdded={() => onPlaylistAdded?.()} />}
       {preview && exists && (
         <div className="yt-exists" role="status">

@@ -1,5 +1,5 @@
 /** The colour of an album cover, for the surfaces tinted with it (the queue bar and list, guide section 19): the most widespread colour,
- *  leaning to the vivid ones as Spotify does. Only hue and chroma are taken; the lightness is the theme's, so text always reads. */
+ *  leaning to the vivid ones. Only hue and chroma are taken; the lightness is the theme's, so text always reads. */
 export interface Tint {
   /** OKLCH hue, degrees */
   h: number;

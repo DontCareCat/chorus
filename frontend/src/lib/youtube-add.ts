@@ -51,42 +51,10 @@ export function parsePlaylistId(input: string): string | null {
 /** Videos asked of the server in one call. */
 export const IMPORT_BATCH = 20;
 
-/** The id of a Spotify playlist link (open.spotify.com/playlist/… or spotify:playlist:…). */
-export function parseSpotifyPlaylistId(input: string): string | null {
-  const text = input.trim();
-  const uri = /^spotify:playlist:([A-Za-z0-9]{22})$/.exec(text);
-  if (uri) return uri[1]!;
-  try {
-    const u = new URL(text.includes("://") ? text : `https://${text}`);
-    if (!["open.spotify.com", "play.spotify.com"].includes(u.hostname.toLowerCase())) return null;
-    const parts = u.pathname.split("/").filter(Boolean);
-    const rest = parts[0]?.startsWith("intl-") ? parts.slice(1) : parts;
-    return rest[0] === "playlist" && /^[A-Za-z0-9]{22}$/.test(rest[1] ?? "") ? rest[1]! : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Where to look for a track on YouTube (a normal search page: the person picks the video and pastes its link). */
 export const youtubeSearchUrl = (artist: string, title: string): string => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${title}`.trim())}`;
 
-/** The id of a Spotify song link (open.spotify.com/track/… or spotify:track:…). */
-export function parseSpotifyTrackId(input: string): string | null {
-  const text = input.trim();
-  const uri = /^spotify:track:([A-Za-z0-9]{22})$/.exec(text);
-  if (uri) return uri[1]!;
-  try {
-    const u = new URL(text.includes("://") ? text : `https://${text}`);
-    if (!["open.spotify.com", "play.spotify.com"].includes(u.hostname.toLowerCase())) return null;
-    const parts = u.pathname.split("/").filter(Boolean);
-    const rest = parts[0]?.startsWith("intl-") ? parts.slice(1) : parts;
-    return rest[0] === "track" && /^[A-Za-z0-9]{22}$/.test(rest[1] ?? "") ? rest[1]! : null;
-  } catch {
-    return null;
-  }
-}
-
-export type InputKind = "empty" | "video" | "playlist" | "spotify" | "spotifyTrack" | "link" | "search";
+export type InputKind = "empty" | "video" | "playlist" | "spotify" | "link" | "search";
 
 /** The pasted text without the brackets, quotes and full stop that a message app wraps around a link. */
 export function cleanInput(input: string): string {
@@ -96,21 +64,26 @@ export function cleanInput(input: string): string {
   return /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)/i.test(inner) ? inner.replace(/[.,;:!?]+$/, "") : inner;
 }
 
-/** What the one field of Add music was given: a YouTube video, a YouTube playlist, a Spotify playlist, another link, or words to search for. */
+/** Is this a Spotify link (open.spotify.com, a spotify: URI, a spotify.link short link)? Chorus cannot read these; the person is pointed to YouTube Music's own transfer tool. */
+export function isSpotifyLink(input: string): boolean {
+  const text = input.trim();
+  if (/^spotify:/i.test(text)) return true;
+  return /(?:^|\/\/|\.)(?:open\.spotify\.com|play\.spotify\.com|spotify\.link|spotify\.app\.link)(?:[/?#:]|$)/i.test(text.replace(/^[<(\["'“‘]+/, ""));
+}
+
+/** Does any line or word of the text hold a Spotify link? (a pasted song list may have one) */
+export const hasSpotifyLink = (text: string): boolean => text.split(/\s+/).some((w) => isSpotifyLink(cleanInput(w)));
+
+/** What the one field of Add music was given: a YouTube video, a YouTube playlist, a Spotify link (not supported), another link, or words to search for. */
 export function classifyInput(input: string): InputKind {
   const text = cleanInput(input);
   if (!text) return "empty";
   if (parsePlaylistId(text)) return "playlist";
-  if (parseSpotifyPlaylistId(text)) return "spotify";
-  if (parseSpotifyTrackId(text)) return "spotifyTrack";
-  if (/^spotify:/i.test(text)) return "link";
-  const looksLikeLink = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(www\.|m\.|music\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com|open\.spotify\.com)(\/|$)/i.test(text) || /^[^\s/]+\.[a-z]{2,}\/\S*$/i.test(text);
+  if (isSpotifyLink(text)) return "spotify";
+  const looksLikeLink = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(www\.|m\.|music\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)(\/|$)/i.test(text) || /^[^\s/]+\.[a-z]{2,}\/\S*$/i.test(text);
   if (!looksLikeLink) return "search";
   return /youtube\.com|youtu\.be|youtube-nocookie\.com/i.test(text) ? "video" : "link";
 }
-
-/** What identifies a Spotify link (its id), so editing the tracking parameters does not read the page again. */
-export const spotifyKey = (link: string): string => parseSpotifyPlaylistId(cleanInput(link)) ?? parseSpotifyTrackId(cleanInput(link)) ?? link.trim();
 
 /** Does the video found look like this song? (the title has the song's title, and the artist is in the title or the channel) */
 export function looksRight(track: { title: string; artist: string }, hit: { title: string; channel: string }): boolean {

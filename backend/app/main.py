@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
-from app.api.routes import auth, dictionary, fs, games, lyrics, playlists, scores, settings, songs, tracklist, discovery, backup, sync, themes
+from app.api.routes import auth, dictionary, fs, games, lyrics, playlists, scores, settings, songs, tracklist, backup, sync, themes
 from app.core.config import settings as env
 from app.core.errors import (
     AppError, app_error_handler, http_error_handler, unhandled_error_handler, validation_error_handler,
@@ -48,7 +48,6 @@ def create_app(frontend_dist: str = "") -> FastAPI:
     app.include_router(fs.router)
     app.include_router(songs.router)
     app.include_router(tracklist.router)
-    app.include_router(discovery.router)
     app.include_router(lyrics.router)
     app.include_router(games.router)
     app.include_router(scores.router)

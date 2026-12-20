@@ -28,23 +28,6 @@ export interface TrackMatchDto {
   matches: { index: number; song_id: number; song_title: string }[];
 }
 
-export interface SpotifyTrackDto {
-  spotify_id: string;
-  title: string;
-  artist: string;
-  duration: number;
-  song_id: number | null;
-  song_title: string | null;
-}
-
-export interface SpotifyPlaylistDto {
-  playlist_id: string;
-  name: string;
-  owner: string;
-  tracks: SpotifyTrackDto[];
-  matched: number;
-}
-
 export interface DeckImportDto {
   added: number;
   existing: number;
@@ -497,8 +480,6 @@ export const api = {
   uploadSong: (file: File) => request<SongDto>("/api/songs", form(file)),
   addYouTubeSong: (url: string, title?: string, artist?: string) => request<SongDto>("/api/songs/youtube", json("POST", { url, title, artist })),
   youtubePlaylistTitle: (listId: string) => request<{ title: string }>(`/api/songs/youtube/playlist-title?list=${encodeURIComponent(listId)}`),
-  spotifyPlaylist: (url: string) => request<SpotifyPlaylistDto>(`/api/spotify/playlist?url=${encodeURIComponent(url)}`),
-  spotifyTrack: (url: string) => request<SpotifyTrackDto>(`/api/spotify/track?url=${encodeURIComponent(url)}`),
   matchTracks: (tracks: { title: string; artist: string; duration: number }[]) => request<TrackMatchDto>("/api/tracks/match", json("POST", { tracks })),
   importYouTubeVideos: (videoIds: string[], lookup = true, names: Record<string, { title: string; artist: string }> = {}) => request<YouTubeImportDto>("/api/songs/youtube/import", json("POST", { video_ids: videoIds, lookup, names })),
   previewYouTube: (url: string) => request<YouTubePreviewDto>(`/api/songs/youtube/preview?url=${encodeURIComponent(url)}`),

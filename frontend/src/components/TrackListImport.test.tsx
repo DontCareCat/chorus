@@ -33,8 +33,7 @@ const click = async (text: string) => { await act(async () => { [...host.querySe
 
 describe("TrackListImport", () => {
   it("checks a pasted list, makes a playlist of the songs that are in the library and lists the rest with a YouTube search", async () => {
-    await act(async () => root.render(<TrackListImport spotify onMade={() => undefined} />));
-    expect(host.textContent).toContain("Spotify no longer lets other apps");
+    await act(async () => root.render(<TrackListImport onMade={() => undefined} />));
     await type("Rammstein - Du hast\nRammstein - Sonne\nNena - 99 Luftballons");
     await click("Check the list");
     expect(host.textContent).toContain("3 songs, 2 already in your library");
@@ -47,8 +46,14 @@ describe("TrackListImport", () => {
     expect(api.addToPlaylist).toHaveBeenCalledWith(3, [5, 9]);
     expect(host.textContent).toContain("Playlist “Imported playlist” made with 2 songs");
   });
+  it("warns when a Spotify link is pasted and points to YouTube Music's transfer help", async () => {
+    await act(async () => root.render(<TrackListImport onMade={() => undefined} />));
+    await type("Nena - 99 Luftballons\nhttps://open.spotify.com/playlist/5auhc1NwZLVFKAfywWk5kN");
+    expect(host.textContent).toContain("Importing from Spotify is not possible");
+    expect((host.querySelector(".notice a") as HTMLAnchorElement).href).toBe("https://support.google.com/youtubemusic/answer/14729358");
+  });
   it("says so when there is nothing to read", async () => {
-    await act(async () => root.render(<TrackListImport spotify={false} onMade={() => undefined} />));
+    await act(async () => root.render(<TrackListImport onMade={() => undefined} />));
     await type("   \n  ");
     expect((host.querySelector("button.inverse") as HTMLButtonElement).disabled).toBe(true);
   });

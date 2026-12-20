@@ -1,7 +1,6 @@
-"""Matching a list of tracks (from a Spotify playlist the person exported or typed) to the songs already in the library.
+"""Matching a list of tracks (a playlist the person exported or typed) to the songs already in the library.
 
-Spotify's Web API no longer lets an app read the tracks of someone else's playlist (February 2026), so the list comes from the person: pasted
-lines or a CSV file. A track becomes a song only by matching a song already in the library (same artist and title, about the same length); the
+The list comes from the person: pasted lines or a CSV file. A track becomes a song only by matching a song already in the library (same artist and title, about the same length); the
 rest is listed so it can be found on YouTube.
 """
 import re

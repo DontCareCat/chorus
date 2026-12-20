@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: Spotify removed
+- The Spotify import is gone (song links, playlists, the `/api/spotify/*` routes and the page reader). A Spotify link pasted in Add music, or in a song list, shows a notice that importing from Spotify is not possible, and points to YouTube Music's own *Transfer playlists* tool (with Google's help page); the transferred playlist can then be imported here as a YouTube Music playlist.
+- The song-list import (pasted lines or a CSV) stays.
+
 ## Beta 0.5.0-beta.3: lyrics come back on a new device
 - A new or reinstalled device takes the lines of synced LRCLIB lyrics from the backups in Drive, and only then asks the lyrics service (by id).
 - Nothing is looked up in the background for songs whose lyrics are on their way from sync (on a phone, also files not yet read); "Look up missing lyrics" still does.

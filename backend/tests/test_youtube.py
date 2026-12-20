@@ -373,3 +373,11 @@ def test_a_video_without_a_length_is_not_asked_again_at_once(api, yt, session):
         q.delete(q.get(Song, s["id"]))
         q.commit()
     assert y.fill_lengths(factory, client) == 0
+
+
+def test_import_gives_names_to_videos(api):
+    fake = FakeYouTube()
+    c = fake.client()
+    app.dependency_overrides[get_youtube_client] = lambda: c
+    r = api.post("/api/songs/youtube/import", json={"video_ids": [VID], "names": {VID: {"title": "Du hast", "artist": "Rammstein"}}}).json()
+    assert (r["songs"][0]["title"], r["songs"][0]["artist"]) == ("Du hast", "Rammstein")

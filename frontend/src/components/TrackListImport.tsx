@@ -2,19 +2,19 @@ import { useRef, useState } from "react";
 import { en } from "../i18n/en";
 import { noAutofill } from "../lib/noAutofill";
 import { ClearableInput } from "./ClearableInput";
+import { SpotifyNotice } from "./SpotifyNotice";
 import { parseTrackList, TRACK_LIST_MAX } from "../lib/track-list";
 import type { TrackRow } from "../lib/track-list";
-import { youtubeSearchUrl } from "../lib/youtube-add";
+import { hasSpotifyLink, youtubeSearchUrl } from "../lib/youtube-add";
 import { api, ApiError } from "../services/api";
 
 interface Checked { tracks: TrackRow[]; songIds: (number | null)[] }
 type Step = { step: "edit" } | { step: "checking" } | { step: "error"; message: string } | { step: "ready"; list: Checked } | { step: "made"; list: Checked; name: string; songs: number; problem: string | null };
 
 /**
- * A playlist the person brings as a list (Spotify no longer lets other apps read playlists, so: pasted lines or a CSV file exported from the
- * playlist). Tracks that are songs in the library make a Chorus playlist; the others are listed with a YouTube search link.
+ * A playlist the person brings as a list (pasted lines or a CSV file exported from a playlist). Tracks that are songs in the library make a Chorus playlist; the others are listed with a YouTube search link.
  */
-export function TrackListImport({ spotify, onMade }: { spotify: boolean; onMade: () => void }) {
+export function TrackListImport({ onMade }: { onMade: () => void }) {
   const [text, setText] = useState("");
   const [state, setState] = useState<Step>({ step: "edit" });
   const [name, setName] = useState<string>(en.library.tlNameDefault);
@@ -82,7 +82,7 @@ export function TrackListImport({ spotify, onMade }: { spotify: boolean; onMade:
   const missing = list ? list.tracks.filter((_, i) => list.songIds[i] === null) : [];
   return (
     <div className="yt-playlist tl-import">
-      <p className="muted">{spotify ? en.library.tlSpotifyWhy : en.library.tlHelp}</p>
+      <p className="muted">{en.library.tlHelp}</p>
       <label className="field">
         <span>{en.library.tlList}</span>
         <textarea rows={5} {...noAutofill("track-list")} value={text} onChange={(e) => { setText(e.target.value); if (s.step !== "edit") setState({ step: "edit" }); }} placeholder={en.library.tlPlaceholder} style={{ fontSize: 15 }} />
@@ -92,6 +92,7 @@ export function TrackListImport({ spotify, onMade }: { spotify: boolean; onMade:
         <button type="button" className="btn secondary" onClick={() => fileInput.current?.click()}>{en.library.tlFile}</button>
         <input ref={fileInput} type="file" accept=".csv,.tsv,.txt,text/*" hidden onChange={(e) => { void loadFile(e.target.files?.[0]); e.target.value = ""; }} />
       </div>
+      {hasSpotifyLink(text) && <SpotifyNotice />}
       {s.step === "error" && <p className="yt-problem" role="alert">{s.message}</p>}
       {list && <p role="status"><strong>{en.library.tlSummary(list.tracks.length, have)}</strong>{list.tracks.length >= TRACK_LIST_MAX && <small> {en.library.tlLimit(TRACK_LIST_MAX)}</small>}</p>}
       {s.step === "ready" && (have > 0 ? (

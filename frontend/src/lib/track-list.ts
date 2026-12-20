@@ -36,7 +36,7 @@ export const TRACK_LIST_MAX = 2000;
 const TITLE_HEADER = /^(track name|track|title|name|song|song name)$/i;
 
 /**
- * The tracks of a pasted list or a CSV/TSV file exported from a playlist (for example with Exportify: columns "Track Name", "Artist Name(s)",
+ * The tracks of a pasted list or a CSV/TSV file exported from a playlist (columns "Track Name", "Artist Name(s)",
  * "Duration (ms)"), or plain lines: "Artist - Title" (a leading number or bullet is ignored). Lines it cannot use are left out.
  */
 export function parseTrackList(text: string, max = TRACK_LIST_MAX): TrackRow[] {
