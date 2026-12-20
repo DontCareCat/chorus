@@ -7,6 +7,20 @@ import { reducedMotion } from "./useExitTransition";
 const HOLD_MS = 350;
 const HOLD_SLOP = 8;
 const SETTLE_MS = 180;
+const LIFT_MS = 150;
+/** the dragged row is lifted: a little bigger than the others, with the lifted shadow (styles.css) */
+export const LIFT_SCALE = 1.04;
+/** a click this soon after a drag ends belongs to the drag (the release over a button in the row) */
+const SWALLOW_MS = 400;
+
+/** The nearest box around `el` that scrolls (a sheet, a dialog's body), or null for the page itself. */
+export function scrollBox(el: HTMLElement): HTMLElement | null {
+  for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+    const o = getComputedStyle(e).overflowY;
+    if ((o === "auto" || o === "scroll") && e.scrollHeight > e.clientHeight + 1) return e;
+  }
+  return null;
+}
 
 interface Options {
   /** the ids in list order; each row of the list carries `data-reorder-id` */
@@ -17,11 +31,13 @@ interface Options {
   onReorder: (ids: number[]) => void;
 }
 
-interface Drag { li: HTMLElement; from: number; startY: number; startScroll: number; rects: { top: number; height: number }[]; clientY: number; target: number; raf: number; pointerId: number }
+interface Drag { li: HTMLElement; box: HTMLElement | null; from: number; startY: number; startScroll: number; rects: { top: number; height: number }[]; clientY: number; target: number; raf: number; pointerId: number }
 
 /**
  * Reordering by dragging (guide section 16): the dragged row follows the pointer with no easing and the rows between slide out of its way
- * (200 ms); on release it settles into its slot (180 ms). Esc cancels. The list scrolls when the pointer nears an edge.
+ * (200 ms); on release it settles into its slot (180 ms). The dragged row is lifted (scaled to LIFT_SCALE, 150 ms) and comes back down as it settles.
+ * Esc cancels. The list scrolls when the dragged row nears an edge of what scrolls it (the page, or the sheet or dialog it is in), faster nearer the edge.
+ * On a touch screen a held row (its buttons included) only ever starts a drag: no row menu, no browser menu, no click on release.
  * Returns a status line for a screen-reader live region (also set by Alt+Up / Alt+Down on a focused handle).
  */
 export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, mode, onReorder }: Options): string {
@@ -35,12 +51,19 @@ export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, 
     const rows = () => Array.from(root.children) as HTMLElement[];
     let drag: Drag | null = null;
     let hold: { timer: number; x: number; y: number; li: HTMLElement; id: number } | null = null;
-    let swallow = false;
+    let swallowUntil = 0;
+    const scrollPos = (box: HTMLElement | null) => (box ? box.scrollTop : window.scrollY);
+    /** the part of the screen where the list shows: the scrolling box cut to the window */
+    const viewport = (box: HTMLElement | null): [number, number] => {
+      if (!box) return [0, window.innerHeight];
+      const r = box.getBoundingClientRect();
+      return [Math.max(0, r.top), Math.min(window.innerHeight, r.bottom)];
+    };
 
     const apply = (d: Drag) => {
       const items = rows();
       const h = d.rects[d.from]!.height;
-      const dy = d.clientY - d.startY + (window.scrollY - d.startScroll);
+      const dy = d.clientY - d.startY + (scrollPos(d.box) - d.startScroll);
       d.li.style.transform = `translateY(${dy}px)`;
       const center = d.rects[d.from]!.top + dy + h / 2;
       d.target = targetIndex(d.rects.map((r) => r.top + r.height / 2), d.from, center);
@@ -48,12 +71,21 @@ export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, 
     };
     const clean = () => {
       root.removeAttribute("data-reordering");
-      for (const li of rows()) { li.style.transform = ""; li.style.transition = ""; li.removeAttribute("data-dragging"); }
+      for (const li of rows()) { li.style.transform = ""; li.style.transition = ""; li.style.scale = ""; li.removeAttribute("data-dragging"); }
     };
     const loop = () => {
       if (!drag) return;
-      const v = edgeScroll(drag.clientY, 0, window.innerHeight);
-      if (v) { window.scrollBy(0, v); apply(drag); }
+      const [top, bottom] = viewport(drag.box);
+      // the dragged row's own edges, where it is on the screen now (it stays under the finger while the list scrolls), decide: it scrolls as soon as the row nears an edge
+      const rowTop = drag.rects[drag.from]!.top - drag.startScroll + drag.clientY - drag.startY;
+      const up = edgeScroll(rowTop, top, bottom), down = edgeScroll(rowTop + drag.rects[drag.from]!.height, top, bottom);
+      const v = up < 0 && drag.clientY < drag.startY ? up : down > 0 && drag.clientY > drag.startY ? down : 0; // only towards where it was dragged: a row picked up at the edge does not run off
+      if (v) {
+        const before = scrollPos(drag.box);
+        if (drag.box) drag.box.scrollTop += v;
+        else window.scrollBy(0, v);
+        if (scrollPos(drag.box) !== before) apply(drag); // the rows under the finger changed: the target follows
+      }
       drag.raf = requestAnimationFrame(loop);
     };
     const blockScroll = (e: TouchEvent) => { if (drag && e.cancelable) e.preventDefault(); };
@@ -62,11 +94,14 @@ export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, 
       const items = rows();
       const from = items.indexOf(li);
       if (from < 0) return;
-      const rects = items.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top + window.scrollY, height: r.height }; });
-      drag = { li, from, startY: clientY, startScroll: window.scrollY, rects, clientY, target: from, raf: 0, pointerId };
+      const box = scrollBox(root);
+      const at = scrollPos(box);
+      const rects = items.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top + at, height: r.height }; });
+      drag = { li, box, from, startY: clientY, startScroll: at, rects, clientY, target: from, raf: 0, pointerId };
       root.setAttribute("data-reordering", "true");
       li.setAttribute("data-dragging", "true");
-      li.style.transition = "none";
+      li.style.transition = reducedMotion() ? "none" : `scale ${LIFT_MS}ms var(--ease-standard)`; // the row follows the finger with no easing; only the lift eases
+      li.style.scale = String(LIFT_SCALE);
       drag.raf = requestAnimationFrame(loop);
       document.addEventListener("touchmove", blockScroll, { passive: false });
       setStatus("");
@@ -90,8 +125,9 @@ export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, 
         clean();
       };
       if (reducedMotion()) { done(); return; }
-      d.li.style.transition = `transform ${SETTLE_MS}ms var(--ease-standard)`;
+      d.li.style.transition = `transform ${SETTLE_MS}ms var(--ease-standard), scale ${SETTLE_MS}ms var(--ease-standard)`;
       d.li.style.transform = `translateY(${finalTop - d.rects[d.from]!.top}px)`;
+      d.li.style.scale = "1";
       setTimeout(done, SETTLE_MS + 10);
     };
 
@@ -106,7 +142,7 @@ export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, 
     };
     const onUp = (e: PointerEvent) => {
       if (hold) { clearTimeout(hold.timer); hold = null; }
-      if (drag && e.pointerId === drag.pointerId) { swallow = true; setTimeout(() => { swallow = false; }, 0); finish(e.type === "pointerup"); }
+      if (drag && e.pointerId === drag.pointerId) { swallowUntil = Date.now() + SWALLOW_MS; finish(e.type === "pointerup"); }
     };
     const onKey = (e: KeyboardEvent) => { if (drag && e.key === "Escape") { e.preventDefault(); finish(false); } };
     const onDown = (e: PointerEvent) => {
@@ -120,12 +156,15 @@ export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, 
         e.preventDefault();
         (grip as HTMLElement).setPointerCapture?.(e.pointerId);
         begin(li, e.clientY, e.pointerId);
-      } else if (e.pointerType !== "mouse" && !t.closest("button, a, input")) {
+      } else if (e.pointerType !== "mouse" && !t.closest("a, input, select, textarea")) { // the row's buttons too: holding the song or its ⋮ moves the row, it never opens its menu
         const id = e.pointerId;
         hold = { x: e.clientX, y: e.clientY, li, id, timer: window.setTimeout(() => { hold = null; navigator.vibrate?.(10); begin(li, e.clientY, id); }, HOLD_MS) };
       }
     };
-    const onClick = (e: MouseEvent) => { if (swallow) { e.stopPropagation(); e.preventDefault(); } };
+    const onClick = (e: MouseEvent) => { if (drag || Date.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); } };
+    const onScroll = (e: Event) => { // the list was scrolled by the finger: not a hold (other scrolling, such as the lyrics behind a sheet, does not count)
+      if (hold && (e.target === document || (e.target as Node).contains?.(root))) { clearTimeout(hold.timer); hold = null; }
+    };
     const onContext = (e: Event) => { if (hold || drag) e.preventDefault(); };
     const onGripKey = (e: KeyboardEvent) => {
       if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
@@ -145,6 +184,7 @@ export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, 
     root.addEventListener("click", onClick, true);
     root.addEventListener("contextmenu", onContext);
     root.addEventListener("keydown", onGripKey);
+    document.addEventListener("scroll", onScroll, true);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -154,6 +194,7 @@ export function useReorder(list: RefObject<HTMLElement | null>, { ids, enabled, 
       root.removeEventListener("click", onClick, true);
       root.removeEventListener("contextmenu", onContext);
       root.removeEventListener("keydown", onGripKey);
+      document.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
