@@ -122,7 +122,7 @@ export function DictionaryPage() {
     try {
       const r = await api.bulkWords(action, target());
       endSelection();
-      setNotice({ kind: "ok", text: en.dictionary.bulkDone[action](r.changed) });
+      setNotice({ kind: "ok", text: en.dictionary.bulkDone[action](r.changed) + (r.kept > 0 ? `. ${en.dictionary.bulkKept(r.kept)}` : "") });
       if (action === "delete") setOpen(null);
       list.reload();
       summary.reload();
@@ -249,7 +249,7 @@ export function DictionaryPage() {
       {barMenu && (
         <ActionMenu
           label={en.dictionary.selectedCount(pickedCount)} phone={phone} anchor={barMenuBtn.current} onClose={() => setBarMenu(false)}
-          items={[{ id: "pause", icon: "pause", label: en.dictionary.bulk.pause }, { id: "resume", icon: "play", label: en.dictionary.bulk.resume }, { id: "reset", icon: "undo", label: en.dictionary.bulk.reset }]}
+          items={[{ id: "refresh", icon: "replay", label: en.dictionary.bulk.refresh }, { id: "pause", icon: "pause", label: en.dictionary.bulk.pause }, { id: "resume", icon: "play", label: en.dictionary.bulk.resume }, { id: "reset", icon: "undo", label: en.dictionary.bulk.reset }]}
           onPick={(id) => void bulk(id as BulkAction)}
         />
       )}

@@ -4,7 +4,7 @@
 
 /** The version this build is. A full release is x.y.z; What's new opens by itself once per entry below (not per build): add or
     change an entry only when Ye asks for it, at a major release or on request. */
-export const APP_VERSION = "0.5.0-beta.3";
+export const APP_VERSION = "0.6.0-beta.1";
 
 export type Platform = "web" | "android";
 export interface Media { kind: "video" | "image"; src: string; poster?: string }
@@ -15,6 +15,8 @@ export interface Item {
   body: string;
   media?: { phone?: Media; wide?: Media };
   platforms?: Platform[];
+  /** short lines under the body (the closing "smaller fixes" page) */
+  list?: string[];
   action?: { label: string; route: string };
   /** a setting to switch right there; the key names an entry of the registry in components/WhatsNew.tsx */
   setting?: { key: "waitRight"; note: string; options: Option[] };
@@ -26,9 +28,11 @@ const still = (name: string): Media => ({ kind: "image", src: `whatsnew/0.5.0/${
 
 export const RELEASES: readonly Release[] = [
   {
-    version: "0.5.0", date: "December 2026", items: [
+    // Covers everything since 0.3.0-beta.1 (the notes of 0.3.2, 0.4.0 and 0.5.0 are folded in), so it shows once more after the update.
+    version: "0.6.0", date: "December 2026", items: [
+      { id: "cloud-sync", title: "Your library on every device", body: "Connect Google Drive in Settings › Sync. Songs, lyrics, games, your dictionary, playlists and settings follow you, encrypted with a sync password only you know. Backups and, if you like, the song files travel too." },
       {
-        id: "wait-right", title: "Wait for the right answer", body: "Try a word again until you find it. Only your first pick scores.",
+        id: "wait-right", title: "Wait for the right answer", body: "Try a word again until you find it. Only your first pick scores. It works in typing games too.",
         setting: {
           key: "waitRight", note: "Also in Settings › Playing.",
           options: [
@@ -37,23 +41,26 @@ export const RELEASES: readonly Release[] = [
           ],
         },
       },
-      { id: "back-gesture", platforms: ["android"], title: "Back goes one step back", body: "The back gesture returns to the screen you came from. It no longer jumps to Home.", media: { phone: clip("back") } },
-      { id: "hold-card", title: "Hold a card, get its menu", body: "Pressing and holding a theme card opens its menu, and its name no longer gets selected.", media: { phone: clip("hold") } },
-      { id: "name-field", title: "The name field stays in view", body: "When the keyboard opens, the field you type in stays just above it.", media: { phone: still("name-field") } },
-      { id: "whats-new", title: "What's new, right here", body: "After an update, swipe through what changed. Open it again any time from the top of Settings.", media: { phone: still("whats-new") } },
-    ],
-  },
-  {
-    version: "0.4.0", date: "November 2026", items: [
-      { id: "themes", title: "Colour themes of your own", body: "Pick a preset or make your own, with moving borders and backgrounds." },
-      { id: "player-floats", title: "The player bar floats", body: "In a game the player bar floats above the bottom edge. You can dock it on the Themes page." },
-      { id: "share-theme", title: "Share a theme", body: "Send a theme as a code in a chat, or as a file." },
-    ],
-  },
-  {
-    version: "0.3.2", date: "November 2026", items: [
-      { id: "typing-keyboard", title: "Typing keeps the keyboard", body: "The right word is taken as soon as you type it, and the keyboard stays open." },
-      { id: "queue-tint", title: "A queue in the cover's colour", body: "The queue bar takes the colour of the next song's cover." },
+      { id: "typing", title: "Typing keeps the keyboard", body: "The right word is taken as soon as you type it, and the keyboard stays open. Pick Choosing or Typing as the default in Settings › Playing." },
+      { id: "steady-lyrics", title: "Steadier lyrics and answers", body: "The line you are asked about keeps its size and never makes the lines move. The playhead is yellow and pulses while the song waits. Answers fit on one line, and punctuation never starts a line." },
+      { id: "themes", title: "Colour themes of your own", body: "Pick a preset or make your own, with moving borders and backgrounds. Send a theme as a code or a file, and dock the player bar or let it float." },
+      { id: "queue-tint", title: "A queue in the cover's colour", body: "The queue bar and list take the colour of the next song's cover. Dragging a song in the queue is steadier, and the seek bubble sits over the moving border." },
+      { id: "lookup-again", title: "Look up several words again", body: "In the dictionary, tick words and choose Look up again from the ⋮ menu. Meanings you wrote yourself are left alone.", action: { label: "Open the dictionary", route: "#/dictionary" } },
+      { id: "restore-lyrics", title: "Lyrics come back on a new device", body: "A new or reinstalled device takes your synced lyrics from Drive first, instead of looking everything up again." },
+      { id: "faster-answers", platforms: ["android"], title: "Quicker answers on the phone", body: "The game screen no longer slows the phone down: a first pick is judged in about 50 ms instead of 2 to 3 seconds." },
+      { id: "setup-guide", title: "A setup guide for new installs", body: "A first visit walks through languages, look, how to play, music and restoring from Google Drive. Run it again from Settings › About.", media: { phone: still("whats-new") } },
+      {
+        id: "small-fixes", title: "Smaller fixes", body: "And a few more things:",
+        list: [
+          "Back goes one step back, not to Home (phone app)",
+          "Holding a theme card opens its menu; labels no longer get selected",
+          "The name field stays above the keyboard",
+          "The status and navigation bars no longer flash and follow a new theme",
+          "The selection bar sits above the list, so the first row can be picked",
+          "Songs only in the cloud no longer count under Needs lyrics",
+          "Spotify import is gone: paste a YouTube Music playlist, using its Transfer playlists tool",
+        ],
+      },
     ],
   },
 ];

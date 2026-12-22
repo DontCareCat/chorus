@@ -461,9 +461,10 @@ def restore(session: Session, entry: DictionaryEntry, state: dict) -> None:
     session.commit()
 
 
-def bulk(session: Session, user: User, action: str, ids: list[int] | None, scope: dict | None, exclude: list[int] | None = None) -> int:
-    """Pause, resume, reset the progress of or delete many words at once: the given ids (only the user's own), or every word the
-    page's filters show except `exclude`. Returns how many words it touched."""
+def bulk(session: Session, user: User, action: str, ids: list[int] | None, scope: dict | None, exclude: list[int] | None = None) -> tuple[int, int]:
+    """Pause, resume, reset the progress of, look up again or delete many words at once: the given ids (only the user's own), or every word the
+    page's filters show except `exclude`. Returns how many words it touched and, for "refresh", how many it left alone because the
+    user wrote their meaning (looking those up again replaces it, which only the single-word action does after asking)."""
     if ids is not None:
         rows = session.query(DictionaryEntry).filter(DictionaryEntry.user_id == user.id, DictionaryEntry.id.in_(set(ids))).all() if ids else []
     elif scope is not None:
@@ -471,8 +472,14 @@ def bulk(session: Session, user: User, action: str, ids: list[int] | None, scope
         rows = q.filter(DictionaryEntry.id.not_in(set(exclude))).all() if exclude else q.all()
     else:
         rows = []
+    kept = 0
     for entry in rows:
-        if action == "delete":
+        if action == "refresh":
+            if entry.meaning_edited:
+                kept += 1
+            else:
+                entry.enrich_status = "pending"
+        elif action == "delete":
             session.delete(entry)
         elif action in ("pause", "resume"):
             entry.suspended = action == "pause"
@@ -480,7 +487,7 @@ def bulk(session: Session, user: User, action: str, ids: list[int] | None, scope
             for f in SCHEDULE_FIELDS:
                 setattr(entry, f, 0 if f in ("interval_seconds", "reps", "lapses") else None)
     session.commit()
-    return len(rows)
+    return len(rows) - kept, kept
 
 
 # ---------- Anki exchange (see anki.py) ----------

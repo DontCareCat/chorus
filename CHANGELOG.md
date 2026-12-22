@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-beta.1: Look up again for many words, new What's new
+- Dictionary select mode: **Look up again** in the ⋮ menu (`POST /api/dictionary/bulk` action `refresh`) puts the ticked words (or every word the filters show) back in the lookup queue; one worker goes through them. Words with a meaning the user wrote are kept (`kept` in the answer, mentioned in the toast); the single-word action still asks before replacing one.
+- What's new is rewritten as one release, 0.6.0, covering everything since 0.3.0-beta.1 (sync, Wait for the right answer, typing, steadier lyrics, themes, the queue, lookup again, lyrics restore, the setup guide) with a closing "Smaller fixes" list (`Item.list`). The old 0.5.0/0.4.0/0.3.2 notes are folded in, so people who saw them see the new ones once. Version 0.6.0-beta.1.
+- Tests: `test_dictionary_bulk.py`, e2e `whats-new.cjs` follows the new pages.
+
 ## Unreleased: Spotify removed
 - The Spotify import is gone (song links, playlists, the `/api/spotify/*` routes and the page reader). A Spotify link pasted in Add music, or in a song list, shows a notice that importing from Spotify is not possible, and points to YouTube Music's own *Transfer playlists* tool (with Google's help page); the transferred playlist can then be imported here as a YouTube Music playlist.
 - The song-list import (pasted lines or a CSV) stays.

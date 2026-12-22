@@ -86,7 +86,7 @@ class BulkScope(BaseModel):
 class BulkIn(BaseModel):
     """One action on many words: the ticked ids, or every word the filters show."""
 
-    action: Literal["pause", "resume", "reset", "delete"]
+    action: Literal["pause", "resume", "reset", "delete", "refresh"]
     ids: list[int] | None = Field(None, max_length=10000)
     filter: BulkScope | None = None
     exclude: list[int] = Field(default_factory=list, max_length=10000)  # with a filter: the words unticked after "Select all"
@@ -94,6 +94,7 @@ class BulkIn(BaseModel):
 
 class BulkOut(BaseModel):
     changed: int
+    kept: int = 0  # "refresh": words with a meaning the user wrote, left as they are
 
 
 class WordLookup(BaseModel):

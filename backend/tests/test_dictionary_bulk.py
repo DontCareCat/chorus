@@ -76,3 +76,12 @@ def test_select_all_minus_the_unticked_words(api, song):
     keep = [words[0]["id"], words[-1]["id"]]
     assert _bulk(api, action="delete", filter={"status": "all"}, exclude=keep) == len(words) - 2
     assert sorted(e["id"] for e in entries(api)["items"]) == sorted(keep)
+
+
+def test_lookup_again_for_the_ticked_words_keeps_meanings_the_user_wrote(api, song):
+    a, b, *_ = _words(api, song)
+    api.patch(f"/api/dictionary/{a['id']}", json={"translation": "my own meaning"})
+    r = api.post("/api/dictionary/bulk", json={"action": "refresh", "ids": [a["id"], b["id"]]})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"changed": 1, "kept": 1}
+    assert api.get(f"/api/dictionary/{a['id']}").json()["translation"] == "my own meaning"

@@ -229,6 +229,7 @@ export function WhatsNew({ release, earlier, onClose }: Props) {
             <div className="wn-txt">
               <h2>{item.title}</h2>
               <p>{item.body}</p>
+              {item.list && <ul className="wn-list">{item.list.map((l) => <li key={l}>{l}</li>)}</ul>}
               {item.setting && <SettingBlock item={item} say={say} />}
               {item.action && <div className="wn-act"><button type="button" className="btn secondary small" onClick={() => { location.hash = item.action!.route; close(); }}>{item.action.label}</button></div>}
               {k === n - 1 && earlier.length > 0 && <button type="button" className="wn-earlier" onClick={() => setView("list")}>{t.earlier}<Icon name="chevronRight" /></button>}
@@ -256,7 +257,7 @@ export function WhatsNew({ release, earlier, onClose }: Props) {
     <div className="wn-scroll"><div className="wn-narrow">
       <h2>{old.version}</h2>
       <p className="wn-oldnote">{old.date} · {t.clipsKept}</p>
-      {old.items.map((it) => <div className="wn-olditem" key={it.id}><b>{it.title}</b><p>{it.body}</p></div>)}
+      {old.items.map((it) => <div className="wn-olditem" key={it.id}><b>{it.title}</b><p>{it.body}</p>{it.list && <ul className="wn-list">{it.list.map((l) => <li key={l}>{l}</li>)}</ul>}</div>)}
     </div></div>
   );
 

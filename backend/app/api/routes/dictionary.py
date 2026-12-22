@@ -229,12 +229,19 @@ def review_undo(entry_id: int, body: ScheduleState, session: Session = Depends(g
 
 
 @router.post("/bulk", response_model=BulkOut)
-def bulk_action(body: BulkIn, session: Session = Depends(get_session), user: User = Depends(current_user)):
+def bulk_action(
+    body: BulkIn, background: BackgroundTasks, session: Session = Depends(get_session), user: User = Depends(current_user),
+    factory: sessionmaker = Depends(get_session_factory), translator: Translator = Depends(get_translator),
+    wiktionary: Wiktionary = Depends(get_wiktionary),
+):
     """Select mode on the Dictionary page: one action on the ticked words, or on every word its filters show ("Select all")."""
     if body.ids is None and body.filter is None:
         raise AppError("nothing_selected", "Pick some words first.", 422)
     scope = body.filter.model_dump() if body.filter is not None else None
-    return BulkOut(changed=service.bulk(session, user, body.action, body.ids, scope, body.exclude))
+    changed, kept = service.bulk(session, user, body.action, body.ids, scope, body.exclude)
+    if body.action == "refresh" and changed:
+        background.add_task(service.enrich_pending, factory, translator, wiktionary, user.id)  # one worker goes through every pending word
+    return BulkOut(changed=changed, kept=kept)
 
 
 @router.get("/{entry_id}", response_model=EntryOut)

@@ -21,7 +21,7 @@ const seed = (version) => {
   for (const [label, w, h, touch] of [["phone", 390, 844, true], ["landscape", 844, 390, true], ["pc", 1280, 800, false]]) {
     console.log(`[${label} ${w}x${h}]`);
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, colorScheme: "dark" });
-    await ctx.addInitScript(seed, "0.5.0");
+    await ctx.addInitScript(seed, "0.6.0");
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -34,24 +34,21 @@ const seed = (version) => {
     };
     await page.goto(B); await page.waitForSelector(".wn");
     ok(true, "it opens by itself after an update");
-    await fits("01-wait");
+    await fits("01-sync");
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(450);
+    await fits("02-wait");
     await page.click('.wn [role=radio]:has-text("On")');
     ok((await page.evaluate(() => localStorage.getItem("chorus-wait-right"))) === "1", "the setting is switched right there");
-    await fits("02-wait-on");
+    await fits("03-wait-on");
     if (label === "phone") {
       const r = await page.locator(".wn-set").boundingBox();
       await page.mouse.move(300, r.y - 60); await page.mouse.down(); await page.mouse.move(180, r.y - 60, { steps: 6 }); await page.mouse.move(60, r.y - 60, { steps: 6 }); await page.mouse.up();
     } else await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(450);
-    ok((await page.textContent(".wn")).includes("Hold a card"), label === "phone" ? "a swipe turns the page" : "the arrow keys turn the page");
-    await fits("03-hold");
-    await page.keyboard.press("ArrowRight"); await fits("04-name-field");
-    await page.keyboard.press("ArrowRight"); await fits("05-last");
+    ok((await page.textContent(".wn")).includes("Typing keeps the keyboard"), label === "phone" ? "a swipe turns the page" : "the arrow keys turn the page");
+    for (let k = 4; k <= 11; k++) { await page.keyboard.press("ArrowRight"); await fits(String(k).padStart(2, "0") + "-page"); }
+    ok((await page.textContent(".wn")).includes("Smaller fixes"), "the last page lists the smaller fixes");
     ok((await page.locator('.wn button:has-text("Done")').count()) === 1, "the last page says Done");
-    await page.click('.wn button:has-text("Earlier updates")');
-    await fits("06-earlier");
-    await page.click('.wn button:has-text("0.4.0")');
-    await fits("07-earlier-040");
     await page.keyboard.press("Escape"); await page.waitForSelector(".wn", { state: "detached" });
     ok(true, "Escape closes it");
     await page.reload(); await page.waitForTimeout(1800);
@@ -77,7 +74,7 @@ const seed = (version) => {
   await page.keyboard.press("Escape"); await page.waitForSelector(".wn", { state: "detached" });
   await page.reload(); await page.waitForTimeout(1800);
   ok((await page.locator(".wn").count()) === 0, "and not again");
-  await page.evaluate(() => localStorage.setItem("chorus-app-version", "0.5.0-beta.9")); await page.reload(); await page.waitForTimeout(1800);
+  await page.evaluate(() => localStorage.setItem("chorus-app-version", "0.6.0-beta.9")); await page.reload(); await page.waitForTimeout(1800);
   ok((await page.locator(".wn").count()) === 0, "nor on a later build of the same release");
   await page.goto(B + "#/settings"); await page.waitForSelector(".wn-pill");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/wn-beta-pill.png` });

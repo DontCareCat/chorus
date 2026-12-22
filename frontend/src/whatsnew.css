@@ -131,3 +131,6 @@
 button.srow[data-kind="nav"] { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; text-align: left; }
 .srow-value { color: var(--text-2); font-size: 15px; font-variant-numeric: tabular-nums; }
 .wn:focus { outline: none; }
+
+.wn-list { margin: 10px 0 0; padding-left: 18px; font-size: 15px; line-height: 1.4; color: var(--text-2); }
+.wn-list li + li { margin-top: 6px; }
