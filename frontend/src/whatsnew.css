@@ -29,10 +29,11 @@
 .wn-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wn-pager { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; }
 .wn-track { display: flex; height: 100%; transition: transform 0.3s var(--ease-out); }
-.wn-pg { flex: 0 0 100%; min-width: 0; height: 100%; user-select: none; -webkit-user-select: none; }
+.wn-pg { flex: 0 0 100%; min-width: 0; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .wn[data-shape="phone"] .wn-pg { overflow-y: auto; padding: 4px 20px 8px; }
 .wn[data-shape="land"] .wn-pg { display: grid; grid-template-columns: 262px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 24px; padding: 12px; }
 .wn[data-shape="wide"] .wn-pg { display: grid; grid-template-columns: 480px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 40px; padding: 16px; }
+.wn-stage, .wn-txt { touch-action: pan-y; }
 .wn-stage { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--surface-2); border-radius: 20px; }
 .wn[data-shape="phone"] .wn-stage { height: 324px; }
 .wn[data-shape="phone"] .wn-txt { margin-top: 18px; }
@@ -48,7 +49,7 @@
 .wn-fade { position: relative; width: 100%; height: 100%; }
 .wn-fade-item { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 0.2s; }
 .wn-fade-item[data-on="true"] { opacity: 1; }
-.wn-frame { position: relative; flex: none; height: 304px; aspect-ratio: 540 / 1170; border-radius: 20px; overflow: hidden; background: #0d0d0c; box-shadow: 0 0 0 5px #0d0d0c, 0 14px 34px rgb(0 0 0 / 0.35); }
+.wn-frame { position: relative; flex: none; height: 304px; aspect-ratio: var(--r, 540 / 1170); max-width: 100%; border-radius: 20px; overflow: hidden; background: #0d0d0c; box-shadow: 0 0 0 5px #0d0d0c, 0 14px 34px rgb(0 0 0 / 0.35); }
 .wn[data-shape="land"] .wn-frame { height: min(289px, 90%); }
 .wn[data-shape="wide"] .wn-frame { height: min(494px, 92%); }
 .wn-frame.wide { aspect-ratio: 16 / 10; height: auto !important; width: 423px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line-strong), 0 14px 34px rgb(0 0 0 / 0.3); }

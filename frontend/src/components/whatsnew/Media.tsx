@@ -23,7 +23,7 @@ export function MediaFrame({ media, current, still, wide }: { media: Media; curr
   }, [play, media.src]);
   const toggle = () => setPaused((p) => !p);
   return (
-    <div className={`wn-frame${wide ? " wide" : ""}`}>
+    <div className={`wn-frame${wide ? " wide" : ""}`} style={media.ratio && !wide ? { ["--r" as string]: media.ratio } : undefined}>
       {media.kind === "image"
         ? <img src={media.src} alt="" draggable={false} />
         : <video ref={video} src={media.src} poster={media.poster} muted loop playsInline preload="auto" onTimeUpdate={(e) => { const v = e.currentTarget; setDone(v.duration ? v.currentTime / v.duration : 0); }} />}
