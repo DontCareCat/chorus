@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0-beta.2: What's new has clips on every page, and swipes
+- What's new: a cropped clip for 10 of the 11 pages (Drive sync, typing, steadier lyrics, themes, the queue, look up again, the setup guide, smaller fixes, plus both Wait clips now cropped); the frame follows each clip's shape (`ratio` in `releases.ts`). Clips are in `whatsnew/0.6.0/`, recorded by `frontend/e2e/record-whatsnew.cjs`. Lyrics restore and the Android-only page have none yet.
+- Fix: swiping between What's new pages did nothing or stalled on touch screens (the browser took the sideways drag over from the page: `touch-action: pan-y` on the pages and their scrollers).
+
 ## 0.6.0-beta.1: Look up again for many words, new What's new
 - Dictionary select mode: **Look up again** in the ⋮ menu (`POST /api/dictionary/bulk` action `refresh`) puts the ticked words (or every word the filters show) back in the lookup queue; one worker goes through them. Words with a meaning the user wrote are kept (`kept` in the answer, mentioned in the toast); the single-word action still asks before replacing one.
 - What's new is rewritten as one release, 0.6.0, covering everything since 0.3.0-beta.1 (sync, Wait for the right answer, typing, steadier lyrics, themes, the queue, lookup again, lyrics restore, the setup guide) with a closing "Smaller fixes" list (`Item.list`). The old 0.5.0/0.4.0/0.3.2 notes are folded in, so people who saw them see the new ones once. Version 0.6.0-beta.1.
