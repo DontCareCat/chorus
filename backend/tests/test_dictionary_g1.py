@@ -104,6 +104,25 @@ def test_lookup_gives_the_card_and_a_second_tap_is_answered_from_the_cache(api, 
     assert entries(api)["total"] == 0  # looking up adds nothing
 
 
+PIECES = "==English==\n===Noun===\n{{head|en|noun form}}\n# {{plural of|en|piece}}\n===Verb===\n# {{en-third-person singular of|piece}}\n"
+PIECE = "==English==\n===Noun===\n{{en-noun}}\n# A [[part]] of a larger whole.\n===Verb===\n# To assemble.\n"
+
+
+def test_an_english_word_has_a_meaning_when_the_translation_language_is_english_too(api, song, dictionary):
+    """The song and the translation language are both English: nothing to translate, Wiktionary's own definition is the meaning."""
+    dictionary.pages.update({"pieces": PIECES, "piece": PIECE})
+    card = api.get("/api/dictionary/lookup", params={"language": "en", "word": "pieces", "line": "All the pieces on the floor"}).json()
+    assert (card["headword"], card["pos"], card["translation"], card["translation_language"]) == ("piece", "noun", "A part of a larger whole", "en")
+    assert card["sentence_translation"] is None and not [c for c in dictionary.calls if c.startswith("tr:")]
+
+
+def test_a_word_in_the_translation_language_without_a_definition_is_translated_into_english(api, song, dictionary):
+    """Ukrainian song, Ukrainian translation language, nothing on Wiktionary: the meaning is the English translation."""
+    assert api.patch("/api/auth/me", json={"translation_language": "uk"}).status_code == 200
+    card = api.get("/api/dictionary/lookup", params={"language": "uk", "word": "пісня", "line": "Це пісня"}).json()
+    assert card["translation"] == "пісня [uk>en]" and card["translation_language"] == "en"
+
+
 def test_the_card_of_a_word_that_is_in_already_says_so(api, song, dictionary):
     dictionary.pages["Haus"] = HAUS
     added = api.post("/api/dictionary/entries", json={"language": "de", "word": "Haus", "song_id": song["id"], "line": "Das Haus ist alt"}).json()

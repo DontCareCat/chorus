@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-beta.4: a meaning for words already in the translation language
+- Fix: a word of an English song had no meaning ("No meaning found") when the translation language was English too. English was not one of the languages read from Wiktionary, and with nothing to translate there was no other source. English is now read from Wiktionary like German, French, Spanish, Italian, Portuguese and Dutch: the base word (pieces -> piece, knew -> know, better -> good) and its English definition, which is the meaning when the song is English. English takes the page's own order of readings (capitals do not mark nouns), a noun's base word from its lowercase page, and a usage note as the meaning when a word has no other definition (the, gonna). English lookups have a new cache key (`wk5`), since the earlier ones were all "not found".
+- Same language in other languages: Wiktionary's English definition, else the translation service's English translation (unchanged; now tested).
+- Existing English words with no meaning: select them in the dictionary and use **Look up again**.
+
 ## 0.6.0-beta.3: the queue's song menu, What's new without empty frames
 - Fix (phone): the ⋮ menu of a song in the queue opened too high, half dimmed, or not at all when the list was scrolled, and a menu that had not shown up then took the place of the row when the row was dragged. The menu sheet was built inside its row, so the queue sheet (whose `will-change: transform` makes it the box of anything fixed inside it) placed and dimmed it, it scrolled away with the list, and a lifted row carried it. It now opens on the page itself (`createPortal` to the body), so the row's hold-to-move and swipe no longer catch its taps either.
 - Fix: Esc over a sheet on a sheet (a song's menu over the queue, a picker in a sheet) closed both; now only the top one.

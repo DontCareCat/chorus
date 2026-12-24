@@ -62,3 +62,23 @@ def test_the_inline_gender_form_reads_as_masculine():
     assert (r.pos, r.gender) == ("noun", "m")
     plural = "==German==\n===Noun===\n{{de-noun|<m-p>}}\n# people\n"
     assert L.readings(plural, "German", "de")[0].gender is None
+
+
+# ---------- English (the meaning of a word when the song and the translation language are both English) ----------
+def test_an_english_plural_is_the_noun_and_its_meaning_comes_from_the_singular(wk):
+    i = wk.info("pieces", "en", False)
+    assert (i.lemma, i.pos) == ("piece", "noun") and i.gloss.startswith("A part of a larger whole")
+
+
+def test_an_english_noun_lemma_is_read_from_the_lowercase_page_not_the_surname(wk):
+    i = wk.info("children", "en", False)
+    assert i.lemma == "child" and i.gloss.startswith("A person who has not yet reached adulthood")
+
+
+def test_an_english_word_whose_senses_are_usage_notes_still_has_a_meaning(wk):
+    assert wk.info("the", "en", False).gloss.startswith("Used before a noun")
+    assert "future action" in wk.info("gonna", "en", False).gloss
+
+
+def test_a_comparative_of_two_words_goes_to_the_first(wk):
+    assert wk.info("better", "en", False).lemma == "good"
