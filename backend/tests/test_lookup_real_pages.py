@@ -82,3 +82,19 @@ def test_an_english_word_whose_senses_are_usage_notes_still_has_a_meaning(wk):
 
 def test_a_comparative_of_two_words_goes_to_the_first(wk):
     assert wk.info("better", "en", False).lemma == "good"
+
+
+# ---------- Ukrainian and Polish ----------
+def test_a_ukrainian_form_goes_to_its_lemma_without_the_stress_mark(wk):
+    i = wk.info("пісні", "uk", False)
+    assert i.lemma == "пісня" and i.gloss.startswith("song")
+
+
+def test_a_polish_form_with_no_definition_line_takes_its_lemma_from_the_head(wk):
+    i = wk.info("domu", "pl", False)
+    assert (i.lemma, i.pos) == ("dom", "noun") and "house" in i.gloss
+
+
+def test_a_polish_verb_whose_senses_sit_a_level_deeper_still_has_a_meaning(wk):
+    i = wk.info("kocham", "pl", False)
+    assert i.lemma == "kochać" and i.gloss.startswith("to love")

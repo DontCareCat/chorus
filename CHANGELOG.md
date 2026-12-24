@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-beta.5: definitions in the translation language
+- A word's definition is now in the language chosen for translations. When there is nothing to translate (the song is in that language) or the service only returns the same word, Wiktionary's definition (written in English) is translated into the translation language, one sense at a time ("house; home" as one text came back as "House & Home"); senses that come back unchanged are left out, and when none is translated the English definition is kept. A word with no definition at all still gets its English translation.
+- Ukrainian and Polish are read from Wiktionary too (base word and definition); like English they keep the page's order of readings. Stress marks are taken off a lemma (пі́сня is the page пісня), a form page with no definition line takes its base word from the head template (`{{pl-head|noun form|dom}}`), and senses one level deeper are read when the upper ones are only labels (kochać). Their lookups use the `wk5` cache key.
+- Existing words with an English meaning: select them in the dictionary and use **Look up again**.
+
 ## 0.6.0-beta.4: a meaning for words already in the translation language
 - Fix: a word of an English song had no meaning ("No meaning found") when the translation language was English too. English was not one of the languages read from Wiktionary, and with nothing to translate there was no other source. English is now read from Wiktionary like German, French, Spanish, Italian, Portuguese and Dutch: the base word (pieces -> piece, knew -> know, better -> good) and its English definition, which is the meaning when the song is English. English takes the page's own order of readings (capitals do not mark nouns), a noun's base word from its lowercase page, and a usage note as the meaning when a word has no other definition (the, gonna). English lookups have a new cache key (`wk5`), since the earlier ones were all "not found".
 - Same language in other languages: Wiktionary's English definition, else the translation service's English translation (unchanged; now tested).

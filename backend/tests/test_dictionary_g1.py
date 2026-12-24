@@ -116,6 +116,14 @@ def test_an_english_word_has_a_meaning_when_the_translation_language_is_english_
     assert card["sentence_translation"] is None and not [c for c in dictionary.calls if c.startswith("tr:")]
 
 
+def test_the_definition_is_in_the_translation_language_when_the_song_is_in_it_too(api, song, dictionary):
+    """German song, German translation language: Wiktionary's English definition, translated into German."""
+    assert api.patch("/api/auth/me", json={"translation_language": "de"}).status_code == 200
+    dictionary.pages["Haus"] = HAUS
+    card = api.get("/api/dictionary/lookup", params={"language": "de", "word": "Haus", "line": "Das Haus ist alt"}).json()
+    assert (card["translation"], card["translation_language"]) == ("house [en>de]", "de")
+
+
 def test_a_word_in_the_translation_language_without_a_definition_is_translated_into_english(api, song, dictionary):
     """Ukrainian song, Ukrainian translation language, nothing on Wiktionary: the meaning is the English translation."""
     assert api.patch("/api/auth/me", json={"translation_language": "uk"}).status_code == 200

@@ -91,6 +91,7 @@ _GENDER_ARG = re.compile(r"^(?:g\d?=)?(m|f|n|c)(?:[-.][a-z]+)*$")  # "n.sg": a n
 _INFLECTION = r"(?:infl|inflection|verb form|noun form|adj form|adjective form|plural|participle|past participle|present participle|gerund|comparative|superlative|(?:[a-z]+ )?(?:singular|plural|genitive|dative|accusative|nominative|imperative))"
 _LEMMA = re.compile(r"\{\{\s*" + _INFLECTION + r"\s+of\s*\|\s*(?:[a-z]{2,3}\s*\|)\s*\|?\s*(?!\w+=)([^|}]+)")
 _LEMMA_ADJ = re.compile(r"\{\{\s*(?:de-[a-z]+ form|en-[a-z -]+) of\s*\|\s*([^|}]+)")  # {{de-adj form of|hell|...}}, {{en-comparative of|well}}
+_HEAD_FORM = re.compile(r"\{\{\s*[a-z]{2,3}-head\s*\|\s*[a-z ]+ form\s*\|\s*([^|}=]+)")
 _HEADING = re.compile(r"(?m)^(={3,5})\s*([^=\n]+?)\s*\1\s*$")
 POS_FAMILY = {
     "noun": "noun", "proper noun": "noun", "verb": "verb", "adjective": "adj", "adverb": "adv", "pronoun": "pron",
@@ -115,6 +116,12 @@ class Reading:
     gender: str | None
     lemma: str | None
     gloss: str | None
+
+
+def _bare(lemma: str) -> str | None:
+    """A lemma as a page title: no link brackets, the first of 'good,well', no stress marks (Ukrainian пі́сня is the page пісня)."""
+    t = re.sub(r"\[\[|\]\]", "", lemma).split(",")[0]
+    return re.sub("[\u0300\u0301]", "", t).strip() or None
 
 
 def clean_gloss(line: str, notes: bool = False) -> str:
@@ -172,7 +179,7 @@ def readings(text: str, language_name: str, code: str) -> list[Reading] | None:
         for ln in defs:
             lm = (_LEMMA.search(ln) or _LEMMA_ADJ.search(ln)) if ln is defs[0] else None  # a later sense does not make the whole word a form of another
             if lm:
-                lemma = re.sub(r"\[\[|\]\]", "", lm.group(1)).split(",")[0].strip() or None  # {{comparative of|en|good,well}}
+                lemma = _bare(lm.group(1))  # {{comparative of|en|good,well}}
                 tail = ln[ln.find("}}", lm.end()) + 2:] if "}}" in ln[lm.end():] else ""
                 subs = [g for g in (clean_gloss(re.sub(r"^#+\s*", "", x)) for x in defs[1:] if x.startswith("##")) if g]
                 if subs:  # {{gerund of|de|warten}} with the meanings under it
@@ -181,10 +188,14 @@ def readings(text: str, language_name: str, code: str) -> list[Reading] | None:
                     given = re.search(r"\|\s*(?:t|gloss)=([^|}]+)", ln[lm.end(): lm.end() + ln[lm.end():].find("}}")])
                     gloss = clean_gloss(given.group(1)) if given else clean_gloss(tail) or None
                 break
+        head = _HEAD_FORM.search(block) if not defs else None
+        if head:  # {{pl-head|noun form|dom|g=m-in}} with no definition line: the base word is in the head
+            lemma = _bare(head.group(1))
         if lemma is None:
             glosses = list(dict.fromkeys(g for g in (clean_gloss(re.sub(r"^#+\s*", "", ln)) for ln in defs) if g))
-            if not glosses:  # every sense is a usage note: the note is the meaning
-                glosses = list(dict.fromkeys(g for g in (clean_gloss(re.sub(r"^#+\s*", "", ln), True) for ln in defs) if g))
+            if not glosses:  # every sense is a usage note (the note is the meaning), or the senses sit a level deeper (kochać)
+                deep = [ln for ln in block.splitlines() if re.match(r"#{1,3}(?![#*:])", ln)]
+                glosses = list(dict.fromkeys(g for g in (clean_gloss(re.sub(r"^#+\s*", "", ln), True) for ln in deep) if g))
             gloss = "; ".join(glosses[:2])[:120] or None
         out.append(Reading(pos=pos, gender=_gender_of(block, code) if pos == "noun" else None, lemma=lemma, gloss=gloss))
     return out
@@ -207,7 +218,7 @@ def choose(found: list[Reading], noun_hint: bool | None, code: str = "") -> Read
     return (nouns + others if noun_hint else others + nouns)[0]
 
 
-PAGE_ORDER = {"en"}  # languages whose capitals do not mark nouns
+PAGE_ORDER = {"en", "uk", "pl"}  # languages whose capitals do not mark nouns (newly read ones; the older ones keep their tested order)
 
 
 def info_of(r: Reading | None) -> WordInfo:
@@ -238,7 +249,9 @@ def article_for(language: str, gender: str | None, word: str) -> str | None:
     return art
 
 
-LANGUAGE_NAMES = {"en": "English", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian", "pt": "Portuguese", "nl": "Dutch"}
+LANGUAGE_NAMES = {"en": "English", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian", "pt": "Portuguese", "nl": "Dutch",
+                  "uk": "Ukrainian", "pl": "Polish"}
+NEWER = {"en", "uk", "pl"}  # read from Wiktionary since 0.6.0-beta.4/5: their older cache rows all say "not found"
 
 
 class Wiktionary(_Http):
@@ -326,8 +339,7 @@ def bad_meaning(text: str | None) -> bool:
 
 
 def _info_key(code: str, word: str, noun_hint: bool | None) -> str:
-    # English was added later: its older rows all say "not found", so it has a key of its own
-    return _key("wk5" if code == "en" else "wk4", code, word, str(noun_hint))
+    return _key("wk5" if code in NEWER else "wk4", code, word, str(noun_hint))  # NEWER languages have keys of their own
 
 
 def peek_word_info(session: Session, word: str, code: str, noun_hint: bool | None) -> WordInfo | None:

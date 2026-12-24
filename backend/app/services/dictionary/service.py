@@ -133,9 +133,17 @@ def word_translation(session: Session, translator: Translator, entry: Dictionary
 
 def fallback_meaning(session: Session, translator: Translator, entry: DictionaryEntry, info: WordInfo, source: str, target: str) -> tuple[str, str] | None:
     """A meaning for a word the translation could not give one for (it is already in the translation language, or the service only
-    returned the same word): Wiktionary's English definition, else a translation into English. (meaning, its language) or None."""
+    returned the same word). Wiktionary's definition (written in English) in the translation language: as it is for English, else
+    translated; when the service cannot translate it, the English definition. With no definition, the word's English translation.
+    (meaning, its language) or None."""
     if info.gloss:
-        return info.gloss[:300], "en"
+        gloss = info.gloss[:300]
+        if base_language(target) == "en":
+            return gloss, "en"
+        parts = [p for p in gloss.split("; ") if p][:3]  # each sense on its own: "house; home" as one text came back as "House & Home"
+        done = [d for p in parts if (d := cached_translation(session, translator, p, "en", target)[:300])
+                and re.search(r"[^\W\d_]", d) and d.casefold() != p.casefold()]  # a sense that came back unchanged is left out
+        return ("; ".join(dict.fromkeys(done))[:300], target) if done else (gloss, "en")
     if base_language(source) != "en" and base_language(target) != "en":
         word = entry.lemma or entry.surface
         ask = word if info.is_noun or not info.found else word.lower()
