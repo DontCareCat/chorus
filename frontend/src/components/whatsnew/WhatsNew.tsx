@@ -70,6 +70,12 @@ function PageMedia({ item, current, still, shape }: { item: Item; current: boole
   return media ? <MediaFrame media={media} current={current} still={still} wide={!!wide} /> : null;
 }
 
+/** Whether a page has a clip or a still to show in this shape (a setting page: one for any of its options). */
+export function hasMedia(item: Item, shape: Shape): boolean {
+  if (item.setting) return item.setting.options.some((o) => o.media?.phone);
+  return !!((shape === "wide" && item.media?.wide) || item.media?.phone);
+}
+
 interface Props {
   release: Release;
   earlier: Release[];
@@ -224,8 +230,9 @@ export function WhatsNew({ release, earlier, onClose }: Props) {
     <div className="wn-pager" aria-roledescription="carousel" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={onWheel}>
       <div className="wn-track" style={{ transform: `translateX(calc(${-i * 100}% + ${dx}px))`, transition: dragging ? "none" : undefined }}>
         {release.items.map((item, k) => (
-          <div className="wn-pg" key={item.id} role="group" aria-roledescription="slide" aria-label={t.of(k + 1, n)} aria-hidden={k !== i} inert={k !== i}>
-            <div className="wn-stage"><PageMedia item={item} current={k === i && view === "pages" && !closing} still={still} shape={shape} /></div>
+          <div className="wn-pg" key={item.id} role="group" aria-roledescription="slide" aria-label={t.of(k + 1, n)} aria-hidden={k !== i} inert={k !== i} data-media={hasMedia(item, shape) ? undefined : "none"}>
+            {/* a page with no clip has no empty stage either: its text starts at the top (on its side and on a PC, where the media column would be, nothing) */}
+            {hasMedia(item, shape) && <div className="wn-stage"><PageMedia item={item} current={k === i && view === "pages" && !closing} still={still} shape={shape} /></div>}
             <div className="wn-txt">
               <h2>{item.title}</h2>
               <p>{item.body}</p>

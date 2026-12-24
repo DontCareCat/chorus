@@ -76,3 +76,16 @@ describe("Sheet", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Sheet over a sheet", () => {
+  it("Esc rolls away only the sheet on top", () => {
+    vi.useFakeTimers();
+    const under = vi.fn(), over = vi.fn();
+    render(<Sheet label="Queue" onClose={under}><p>queue</p></Sheet>);
+    render(<Sheet label="Song" onClose={over}><p>song</p></Sheet>);
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(over).toHaveBeenCalledTimes(1);
+    expect(under).not.toHaveBeenCalled();
+  });
+});

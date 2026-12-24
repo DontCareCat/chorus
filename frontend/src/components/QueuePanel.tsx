@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Marquee } from "./Marquee";
 import { Cover } from "./Cover";
 import { Dialog } from "./Dialog";
@@ -152,7 +153,9 @@ function QueueRow({ item, song, phone, orderable, resolved, onLevel, onRemove, o
           ? <button type="button" className="icon-btn" aria-label={en.queue.remove} title={en.queue.remove} onClick={onRemove}><Icon name="close" /></button>
           : <button type="button" className="kebab" aria-haspopup="menu" aria-label={en.songMenu.open(title)} onClick={() => setOpen(true)}><Icon name="more" /></button>}
       </div>
-      {open && <QueueRowSheet title={title} item={item} resolved={resolved} onClose={() => setOpen(false)} onLevel={onLevel} onRemove={onRemove} onTop={onTop} />}
+      {/* the row's menu sheet goes to the page's body: inside the row it would be placed and dimmed against the queue sheet (its transform makes it
+          the box of anything fixed in it) and scroll away with the list, and the row's own hold-to-move and swipe would take its taps and drags */}
+      {open && createPortal(<QueueRowSheet title={title} item={item} resolved={resolved} onClose={() => setOpen(false)} onLevel={onLevel} onRemove={onRemove} onTop={onTop} />, document.body)}
     </li>
   );
 }

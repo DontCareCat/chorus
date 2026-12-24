@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-beta.3: the queue's song menu, What's new without empty frames
+- Fix (phone): the ⋮ menu of a song in the queue opened too high, half dimmed, or not at all when the list was scrolled, and a menu that had not shown up then took the place of the row when the row was dragged. The menu sheet was built inside its row, so the queue sheet (whose `will-change: transform` makes it the box of anything fixed inside it) placed and dimmed it, it scrolled away with the list, and a lifted row carried it. It now opens on the page itself (`createPortal` to the body), so the row's hold-to-move and swipe no longer catch its taps either.
+- Fix: Esc over a sheet on a sheet (a song's menu over the queue, a picker in a sheet) closed both; now only the top one.
+- What's new: pages with no clip (lyrics restore, the Android-only quicker answers) show no empty clip frame; their text starts at the top. In the PC window the page count gives way when ten dots, Back and Next do not fit beside each other.
+
 ## 0.6.0-beta.2: What's new has clips on every page, and swipes
 - What's new: a cropped clip for 10 of the 11 pages (Drive sync, typing, steadier lyrics, themes, the queue, look up again, the setup guide, smaller fixes, plus both Wait clips now cropped); the frame follows each clip's shape (`ratio` in `releases.ts`). Clips are in `whatsnew/0.6.0/`, recorded by `frontend/e2e/record-whatsnew.cjs`. Lyrics restore and the Android-only page have none yet.
 - Fix: swiping between What's new pages did nothing or stalled on touch screens (the browser took the sideways drag over from the page: `touch-action: pan-y` on the pages and their scrollers).

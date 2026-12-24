@@ -10,6 +10,8 @@ export const SHEET_OUT_MS = 220;
 export const DISMISS_SHARE = 0.3;
 export const DISMISS_SPEED = 0.5;
 const TAP_PX = 6;
+/** the sheets on the screen, the newest (topmost) last */
+const stack: object[] = [];
 
 /** Pure rule for a released drag: close it, or spring back. */
 export function dragOutcome(dy: number, height: number, speed: number): "close" | "back" {
@@ -55,10 +57,13 @@ export const Sheet = forwardRef<SheetApi, Props>(function Sheet({ onClose, label
     return () => clearTimeout(t);
   }, [state]);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    const me = {};
+    stack.push(me);
+    // Esc rolls away only the sheet on top (a song's menu over the queue), not every sheet under it as well
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && stack[stack.length - 1] === me) { e.stopPropagation(); close(); } };
     document.addEventListener("keydown", key);
     const release = holdDialogOpen();
-    return () => { document.removeEventListener("keydown", key); release(); };
+    return () => { document.removeEventListener("keydown", key); release(); const i = stack.indexOf(me); if (i >= 0) stack.splice(i, 1); };
   }, [close]);
 
   const down = (e: ReactPointerEvent<HTMLButtonElement>) => {
